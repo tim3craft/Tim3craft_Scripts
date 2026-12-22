@@ -359,87 +359,34 @@ local MIN_SIZE = Vector2.new(470, 360)
 local MAX_SIZE = Vector2.new(900, 680)
 local SIDEBAR_WIDTH = 148
 
+local existingGui = PlayerGui:FindFirstChild("Tim3craftHideAndSeekUI")
+if existingGui then
+	existingGui:Destroy()
+end
+
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "Tim3craftHideAndSeekUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 999
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = PlayerGui
 
-local LoaderOverlay = Instance.new("Frame")
-LoaderOverlay.Name = "LoaderOverlay"
-LoaderOverlay.Size = UDim2.fromScale(1, 1)
-LoaderOverlay.BackgroundColor3 = Color3.fromRGB(12, 13, 16)
-LoaderOverlay.BorderSizePixel = 0
-LoaderOverlay.ZIndex = 100
-LoaderOverlay.Parent = ScreenGui
-
-local LoaderCard = Instance.new("Frame")
-LoaderCard.Size = UDim2.fromOffset(360, 156)
-LoaderCard.Position = UDim2.new(0.5, -180, 0.5, -78)
-LoaderCard.BackgroundColor3 = Color3.fromRGB(24, 26, 31)
-LoaderCard.BorderSizePixel = 0
-LoaderCard.ZIndex = 101
-LoaderCard.Parent = LoaderOverlay
-Instance.new("UICorner", LoaderCard).CornerRadius = UDim.new(0, 14)
-
-local LoaderStroke = Instance.new("UIStroke")
-LoaderStroke.Color = Color3.fromRGB(120, 127, 138)
-LoaderStroke.Thickness = 1.2
-LoaderStroke.Parent = LoaderCard
-
-local LoaderTitle = Instance.new("TextLabel")
-LoaderTitle.Size = UDim2.new(1, -32, 0, 28)
-LoaderTitle.Position = UDim2.fromOffset(16, 22)
-LoaderTitle.BackgroundTransparency = 1
-LoaderTitle.Text = "Tim3craft | Hide and seek UI |"
-LoaderTitle.TextColor3 = Color3.fromRGB(242, 245, 248)
-LoaderTitle.Font = Enum.Font.GothamBold
-LoaderTitle.TextSize = 16
-LoaderTitle.ZIndex = 102
-LoaderTitle.Parent = LoaderCard
-
-local LoaderStatus = Instance.new("TextLabel")
-LoaderStatus.Size = UDim2.new(1, -32, 0, 20)
-LoaderStatus.Position = UDim2.fromOffset(16, 54)
-LoaderStatus.BackgroundTransparency = 1
-LoaderStatus.Text = "Initializing..."
-LoaderStatus.TextColor3 = Color3.fromRGB(164, 171, 182)
-LoaderStatus.Font = Enum.Font.Gotham
-LoaderStatus.TextSize = 12
-LoaderStatus.ZIndex = 102
-LoaderStatus.Parent = LoaderCard
-
-local BarTrack = Instance.new("Frame")
-BarTrack.Size = UDim2.new(1, -40, 0, 10)
-BarTrack.Position = UDim2.fromOffset(20, 94)
-BarTrack.BackgroundColor3 = Color3.fromRGB(45, 48, 55)
-BarTrack.BorderSizePixel = 0
-BarTrack.ZIndex = 102
-BarTrack.Parent = LoaderCard
-Instance.new("UICorner", BarTrack).CornerRadius = UDim.new(1, 0)
-
-local BarFill = Instance.new("Frame")
-BarFill.Size = UDim2.new(0, 0, 1, 0)
-BarFill.BackgroundColor3 = Color3.fromRGB(220, 226, 235)
-BarFill.BorderSizePixel = 0
-BarFill.ZIndex = 103
-BarFill.Parent = BarTrack
-Instance.new("UICorner", BarFill).CornerRadius = UDim.new(1, 0)
-
 local Main = Instance.new("Frame")
 Main.Name = "Main"
+Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Size = UDim2.fromOffset(590, 420)
-Main.Position = UDim2.new(0.5, -295, 0.5, -210)
+Main.Position = UDim2.fromScale(0.5, 0.5)
 Main.BackgroundColor3 = Color3.new(1, 1, 1)
 Main.BorderSizePixel = 0
 Main.Active = true
 Main.ClipsDescendants = true
-Main.Visible = false
+Main.Visible = true
+Main.ZIndex = 2
 Main.Parent = ScreenGui
 
 local MainScale = Instance.new("UIScale")
-MainScale.Scale = 0.92
+MainScale.Scale = 1
 MainScale.Parent = Main
 
 local MainGrad = Instance.new("UIGradient")
@@ -461,7 +408,7 @@ Sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0)
 Sidebar.BackgroundColor3 = Color3.new(1, 1, 1)
 Sidebar.BorderSizePixel = 0
 Sidebar.Active = true
-Sidebar.ZIndex = 2
+Sidebar.ZIndex = 3
 Sidebar.Parent = Main
 
 local SidebarGrad = Instance.new("UIGradient")
@@ -475,7 +422,7 @@ SidebarSeam.Size = UDim2.new(0, 14, 1, 0)
 SidebarSeam.Position = UDim2.new(1, -14, 0, 0)
 SidebarSeam.BackgroundColor3 = Color3.new(1, 1, 1)
 SidebarSeam.BorderSizePixel = 0
-SidebarSeam.ZIndex = 2
+SidebarSeam.ZIndex = 3
 SidebarSeam.Parent = Sidebar
 
 local SidebarSeamGrad = Instance.new("UIGradient")
@@ -486,7 +433,7 @@ local SidebarDivider = Instance.new("Frame")
 SidebarDivider.Size = UDim2.new(0, 1, 1, 0)
 SidebarDivider.Position = UDim2.new(1, -1, 0, 0)
 SidebarDivider.BorderSizePixel = 0
-SidebarDivider.ZIndex = 3
+SidebarDivider.ZIndex = 4
 SidebarDivider.Parent = Sidebar
 
 local BrandLabel = Instance.new("TextLabel")
@@ -498,14 +445,14 @@ BrandLabel.Font = Enum.Font.GothamBold
 BrandLabel.TextSize = 11
 BrandLabel.TextWrapped = true
 BrandLabel.TextXAlignment = Enum.TextXAlignment.Left
-BrandLabel.ZIndex = 4
+BrandLabel.ZIndex = 5
 BrandLabel.Parent = Sidebar
 
 local NavHolder = Instance.new("Frame")
 NavHolder.Size = UDim2.new(1, 0, 1, -106)
 NavHolder.Position = UDim2.fromOffset(0, 58)
 NavHolder.BackgroundTransparency = 1
-NavHolder.ZIndex = 3
+NavHolder.ZIndex = 5
 NavHolder.Parent = Sidebar
 
 local NavLayout = Instance.new("UIListLayout")
@@ -521,18 +468,17 @@ StatusChip.BackgroundColor3 = Color3.fromRGB(28, 30, 48)
 StatusChip.Text = "IDLE"
 StatusChip.Font = Enum.Font.GothamBold
 StatusChip.TextSize = 10
-StatusChip.ZIndex = 4
+StatusChip.ZIndex = 5
 StatusChip.Parent = Sidebar
 Instance.new("UICorner", StatusChip).CornerRadius = UDim.new(0, 8)
 
-local DragBar = Instance.new("TextButton")
+local DragBar = Instance.new("Frame")
 DragBar.Name = "DragBar"
 DragBar.Size = UDim2.new(1, -SIDEBAR_WIDTH - 54, 0, 58)
 DragBar.Position = UDim2.fromOffset(SIDEBAR_WIDTH, 0)
 DragBar.BackgroundTransparency = 1
-DragBar.Text = ""
-DragBar.AutoButtonColor = false
-DragBar.ZIndex = 4
+DragBar.Active = true
+DragBar.ZIndex = 5
 DragBar.Parent = Main
 
 local Title = Instance.new("TextLabel")
@@ -543,7 +489,7 @@ Title.Text = "Tim3craft | Hide and seek UI |"
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 16
 Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.ZIndex = 5
+Title.ZIndex = 6
 Title.Parent = DragBar
 
 local Subtitle = Instance.new("TextLabel")
@@ -554,27 +500,30 @@ Subtitle.Text = "Controls  •  Press Z to toggle UI"
 Subtitle.Font = Enum.Font.Gotham
 Subtitle.TextSize = 11
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
-Subtitle.ZIndex = 5
+Subtitle.ZIndex = 6
 Subtitle.Parent = DragBar
 
 local Close = Instance.new("TextButton")
 Close.Name = "Close"
 Close.Size = UDim2.fromOffset(34, 34)
-Close.Position = UDim2.new(1, -44, 0, 12)
-Close.BackgroundTransparency = 1
+Close.Position = UDim2.new(1, -46, 0, 12)
+Close.BackgroundColor3 = Color3.fromRGB(56, 60, 68)
+Close.BackgroundTransparency = 0.15
 Close.BorderSizePixel = 0
 Close.Text = "X"
 Close.Font = Enum.Font.GothamBold
 Close.TextSize = 16
-Close.AutoButtonColor = false
-Close.ZIndex = 8
+Close.Active = true
+Close.AutoButtonColor = true
+Close.ZIndex = 20
 Close.Parent = Main
+Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 8)
 
 local PageHost = Instance.new("Frame")
 PageHost.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -64)
 PageHost.Position = UDim2.fromOffset(SIDEBAR_WIDTH, 62)
 PageHost.BackgroundTransparency = 1
-PageHost.ZIndex = 3
+PageHost.ZIndex = 4
 PageHost.Parent = Main
 
 local navButtons = {}
@@ -600,7 +549,7 @@ local function createPage(name)
 	sf.CanvasSize = UDim2.new(0, 0, 0, 0)
 	sf.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	sf.Visible = false
-	sf.ZIndex = 3
+	sf.ZIndex = 4
 	sf.Parent = PageHost
 
 	local pad = Instance.new("UIPadding")
@@ -648,7 +597,7 @@ local function makeCard(parent, height, order)
 	card.Size = UDim2.new(1, 0, 0, height)
 	card.BackgroundColor3 = Color3.new(1, 1, 1)
 	card.BorderSizePixel = 0
-	card.ZIndex = 4
+	card.ZIndex = 5
 	card.Parent = parent
 	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
 
@@ -671,7 +620,7 @@ local function makeToggle(parent, text, subtitle, order, getState, setState)
 	btn.Size = UDim2.fromScale(1, 1)
 	btn.BackgroundTransparency = 1
 	btn.Text = ""
-	btn.ZIndex = 5
+	btn.ZIndex = 6
 	btn.Parent = card
 
 	local lbl = Instance.new("TextLabel")
@@ -682,7 +631,7 @@ local function makeToggle(parent, text, subtitle, order, getState, setState)
 	lbl.Font = Enum.Font.GothamMedium
 	lbl.TextSize = 14
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 6
+	lbl.ZIndex = 7
 	lbl.Parent = card
 
 	local desc = Instance.new("TextLabel")
@@ -693,13 +642,13 @@ local function makeToggle(parent, text, subtitle, order, getState, setState)
 	desc.Font = Enum.Font.Gotham
 	desc.TextSize = 11
 	desc.TextXAlignment = Enum.TextXAlignment.Left
-	desc.ZIndex = 6
+	desc.ZIndex = 7
 	desc.Parent = card
 
 	local pill = Instance.new("Frame")
 	pill.Size = UDim2.fromOffset(50, 26)
 	pill.Position = UDim2.new(1, -64, 0.5, -13)
-	pill.ZIndex = 6
+	pill.ZIndex = 7
 	pill.Parent = card
 	Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
 
@@ -707,7 +656,7 @@ local function makeToggle(parent, text, subtitle, order, getState, setState)
 	knob.Size = UDim2.fromOffset(20, 20)
 	knob.Position = UDim2.fromOffset(3, 3)
 	knob.BackgroundColor3 = Color3.new(1, 1, 1)
-	knob.ZIndex = 7
+	knob.ZIndex = 8
 	knob.Parent = pill
 	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 
@@ -751,7 +700,7 @@ local function makeNumberRow(parent, labelText, configKey, step, minVal, maxVal,
 	lbl.Font = Enum.Font.GothamMedium
 	lbl.TextSize = 13
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 6
+	lbl.ZIndex = 7
 	lbl.Parent = card
 
 	local valLbl = Instance.new("TextLabel")
@@ -761,7 +710,7 @@ local function makeNumberRow(parent, labelText, configKey, step, minVal, maxVal,
 	valLbl.Text = tostring(Config[configKey])
 	valLbl.Font = Enum.Font.GothamBold
 	valLbl.TextSize = 12
-	valLbl.ZIndex = 6
+	valLbl.ZIndex = 7
 	valLbl.Parent = card
 
 	local minus = Instance.new("TextButton")
@@ -770,7 +719,7 @@ local function makeNumberRow(parent, labelText, configKey, step, minVal, maxVal,
 	minus.Text = "-"
 	minus.Font = Enum.Font.GothamBold
 	minus.TextSize = 15
-	minus.ZIndex = 7
+	minus.ZIndex = 8
 	minus.Parent = card
 	Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 7)
 
@@ -780,7 +729,7 @@ local function makeNumberRow(parent, labelText, configKey, step, minVal, maxVal,
 	plus.Text = "+"
 	plus.Font = Enum.Font.GothamBold
 	plus.TextSize = 15
-	plus.ZIndex = 7
+	plus.ZIndex = 8
 	plus.Parent = card
 	Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 7)
 
@@ -820,7 +769,7 @@ KillOnceBtn.TextColor3 = Color3.fromRGB(14, 16, 26)
 KillOnceBtn.Font = Enum.Font.GothamBold
 KillOnceBtn.TextSize = 14
 KillOnceBtn.AutoButtonColor = false
-KillOnceBtn.ZIndex = 5
+KillOnceBtn.ZIndex = 6
 KillOnceBtn.Parent = ControlsPage
 Instance.new("UICorner", KillOnceBtn).CornerRadius = UDim.new(0, 10)
 
@@ -835,7 +784,7 @@ PreviewCanvas.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
 PreviewCanvas.BackgroundTransparency = 0.35
 PreviewCanvas.BorderSizePixel = 0
 PreviewCanvas.ClipsDescendants = true
-PreviewCanvas.ZIndex = 5
+PreviewCanvas.ZIndex = 6
 PreviewCanvas.Parent = PreviewCard
 Instance.new("UICorner", PreviewCanvas).CornerRadius = UDim.new(0, 8)
 
@@ -847,7 +796,7 @@ PreviewTitle.Text = "Preview: Circle (Up/Down)"
 PreviewTitle.Font = Enum.Font.GothamBold
 PreviewTitle.TextSize = 11
 PreviewTitle.TextXAlignment = Enum.TextXAlignment.Left
-PreviewTitle.ZIndex = 6
+PreviewTitle.ZIndex = 7
 PreviewTitle.Parent = PreviewCard
 table.insert(themedSubLabels, PreviewTitle)
 
@@ -890,7 +839,7 @@ local function redrawShapePreview()
 			seg.Rotation = math.deg(math.atan2(delta.Y, delta.X))
 			seg.BackgroundColor3 = accent
 			seg.BorderSizePixel = 0
-			seg.ZIndex = 7
+			seg.ZIndex = 8
 			seg.Parent = PreviewCanvas
 			table.insert(previewSegments, seg)
 		end
@@ -950,7 +899,7 @@ AnchorBtn.Text = "Set Center to Current Position"
 AnchorBtn.TextColor3 = Color3.new(1, 1, 1)
 AnchorBtn.Font = Enum.Font.GothamBold
 AnchorBtn.TextSize = 12
-AnchorBtn.ZIndex = 5
+AnchorBtn.ZIndex = 6
 AnchorBtn.Parent = PetsPage
 Instance.new("UICorner", AnchorBtn).CornerRadius = UDim.new(0, 8)
 AnchorBtn.MouseButton1Click:Connect(setShapeOrigin)
@@ -960,7 +909,7 @@ ShapeGridFrame.LayoutOrder = 9
 ShapeGridFrame.Size = UDim2.new(1, 0, 0, 0)
 ShapeGridFrame.AutomaticSize = Enum.AutomaticSize.Y
 ShapeGridFrame.BackgroundTransparency = 1
-ShapeGridFrame.ZIndex = 4
+ShapeGridFrame.ZIndex = 5
 ShapeGridFrame.Parent = PetsPage
 
 local ShapeGrid = Instance.new("UIGridLayout")
@@ -985,6 +934,7 @@ local function applyTheme()
 	Title.TextColor3 = t.Text
 	Subtitle.TextColor3 = t.SubText
 	Close.TextColor3 = t.Text
+	Close.BackgroundColor3 = t.SurfaceA
 
 	MainStroke.Color = t.Border
 	StrokeGrad.Color = ColorSequence.new(t.AccentA, t.AccentB)
@@ -994,14 +944,6 @@ local function applyTheme()
 	AnchorBtn.BackgroundColor3 = t.SurfaceA
 	AnchorBtn.TextColor3 = t.Text
 	PreviewStroke.Color = t.Border
-
-	LoaderOverlay.BackgroundColor3 = t.BackdropB
-	LoaderCard.BackgroundColor3 = t.SidebarA
-	LoaderStroke.Color = t.Border
-	LoaderTitle.TextColor3 = t.Text
-	LoaderStatus.TextColor3 = t.SubText
-	BarTrack.BackgroundColor3 = t.PillOff
-	BarFill.BackgroundColor3 = t.AccentB
 
 	for _, sf in pairs(pages) do
 		sf.ScrollBarImageColor3 = t.AccentB
@@ -1026,10 +968,8 @@ local function applyTheme()
 
 	for bName, btn in pairs(navButtons) do
 		local active = (bName == currentPageName)
-		TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-			BackgroundColor3 = active and t.SurfaceA or t.SidebarA,
-			TextColor3 = active and t.AccentB or t.SubText,
-		}):Play()
+		btn.BackgroundColor3 = active and t.SurfaceA or t.SidebarA
+		btn.TextColor3 = active and t.AccentB or t.SubText
 	end
 
 	for name, info in pairs(themeButtons) do
@@ -1066,7 +1006,7 @@ for i, sName in ipairs(SHAPE_NAMES) do
 	sBtn.Font = Enum.Font.GothamMedium
 	sBtn.TextSize = 11
 	sBtn.AutoButtonColor = false
-	sBtn.ZIndex = 5
+	sBtn.ZIndex = 6
 	sBtn.Parent = ShapeGridFrame
 	Instance.new("UICorner", sBtn).CornerRadius = UDim.new(0, 7)
 
@@ -1090,7 +1030,7 @@ for i, themeName in ipairs(themeOrder) do
 	btn.Size = UDim2.fromScale(1, 1)
 	btn.BackgroundTransparency = 1
 	btn.Text = ""
-	btn.ZIndex = 5
+	btn.ZIndex = 6
 	btn.Parent = card
 
 	local lbl = Instance.new("TextLabel")
@@ -1101,7 +1041,7 @@ for i, themeName in ipairs(themeOrder) do
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 14
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 6
+	lbl.ZIndex = 7
 	lbl.Parent = card
 
 	local desc = Instance.new("TextLabel")
@@ -1112,7 +1052,7 @@ for i, themeName in ipairs(themeOrder) do
 	desc.Font = Enum.Font.Gotham
 	desc.TextSize = 11
 	desc.TextXAlignment = Enum.TextXAlignment.Left
-	desc.ZIndex = 6
+	desc.ZIndex = 7
 	desc.Parent = card
 
 	local badge = Instance.new("TextLabel")
@@ -1121,7 +1061,7 @@ for i, themeName in ipairs(themeOrder) do
 	badge.Font = Enum.Font.GothamBold
 	badge.TextSize = 11
 	badge.Text = "APPLY"
-	badge.ZIndex = 6
+	badge.ZIndex = 7
 	badge.Parent = card
 	Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 7)
 
@@ -1148,7 +1088,7 @@ local function makeKeybindRow(labelText, configKey, order)
 	lbl.Font = Enum.Font.GothamMedium
 	lbl.TextSize = 13
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 6
+	lbl.ZIndex = 7
 	lbl.Parent = card
 
 	local btn = Instance.new("TextButton")
@@ -1157,7 +1097,7 @@ local function makeKeybindRow(labelText, configKey, order)
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 12
 	btn.Text = Config[configKey].Name
-	btn.ZIndex = 7
+	btn.ZIndex = 8
 	btn.Parent = card
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
 
@@ -1181,28 +1121,11 @@ makeNumberRow(SettingsPage, "Player TP Delay (s)", "PlayerDelay", 0.05, 0.05, 2.
 makeNumberRow(SettingsPage, "TP Height Offset", "TeleportHeight", 1, 0, 12, 8)
 
 local function selectPage(name)
-	local previous = pages[currentPageName]
 	currentPageName = name
-	local target = pages[name]
-
-	if previous and previous ~= target then
-		local outTween = TweenService:Create(previous, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Position = UDim2.fromOffset(-18, 0),
-		})
-		outTween:Play()
-		outTween.Completed:Once(function()
-			if currentPageName ~= previous.Name:gsub("Page$", "") then
-				previous.Visible = false
-			end
-		end)
+	for pName, sf in pairs(pages) do
+		sf.Visible = (pName == name)
+		sf.Position = UDim2.fromOffset(0, 0)
 	end
-
-	target.Position = UDim2.fromOffset(18, 0)
-	target.Visible = true
-	TweenService:Create(target, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-		Position = UDim2.fromOffset(0, 0),
-	}):Play()
-
 	if name == "Pets" then
 		Subtitle.Text = "Selected shape: " .. SelectedShape
 	else
@@ -1223,7 +1146,7 @@ local function createNavButton(name, order)
 	btn.TextSize = 13
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.AutoButtonColor = false
-	btn.ZIndex = 4
+	btn.ZIndex = 6
 	btn.Parent = NavHolder
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
@@ -1248,14 +1171,15 @@ applyTheme()
 
 local ResizeHandle = Instance.new("TextButton")
 ResizeHandle.Name = "ResizeHandle"
-ResizeHandle.Size = UDim2.fromOffset(20, 20)
-ResizeHandle.Position = UDim2.new(1, -20, 1, -20)
+ResizeHandle.Size = UDim2.fromOffset(24, 24)
+ResizeHandle.Position = UDim2.new(1, -24, 1, -24)
 ResizeHandle.BackgroundTransparency = 1
 ResizeHandle.Text = "//"
 ResizeHandle.Font = Enum.Font.GothamBold
 ResizeHandle.TextSize = 12
+ResizeHandle.Active = true
 ResizeHandle.AutoButtonColor = false
-ResizeHandle.ZIndex = 12
+ResizeHandle.ZIndex = 20
 ResizeHandle.Parent = Main
 
 local dragging = false
@@ -1263,30 +1187,95 @@ local resizing = false
 local dragOffset = Vector2.zero
 local resizeStartMouse = Vector2.zero
 local resizeStartSize = Vector2.zero
-local targetPos = Main.Position
-local targetSize = Main.Size
+local currentCenter = nil
+local currentSize = Vector2.new(590, 420)
 
-local function getPointerPos()
-	return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+local function getViewportSize()
+	local cam = workspace.CurrentCamera
+	if cam and cam.ViewportSize.X > 0 and cam.ViewportSize.Y > 0 then
+		return cam.ViewportSize
+	end
+	return Vector2.new(1280, 720)
 end
 
-local function startDrag(input)
+local function getPointerPos()
+	local mouse = UserInputService:GetMouseLocation()
+	if ScreenGui.IgnoreGuiInset then
+		return mouse
+	end
+	return mouse - GuiService:GetGuiInset()
+end
+
+local function clampCenter(center, size)
+	local vp = getViewportSize()
+	local halfW = size.X * 0.5
+	local halfH = size.Y * 0.5
+	local minX = math.min(halfW + 8, vp.X * 0.5)
+	local maxX = math.max(vp.X - halfW - 8, vp.X * 0.5)
+	local minY = math.min(halfH + 8, vp.Y * 0.5)
+	local maxY = math.max(vp.Y - halfH - 8, vp.Y * 0.5)
+	return Vector2.new(
+		math.clamp(center.X, minX, maxX),
+		math.clamp(center.Y, minY, maxY)
+	)
+end
+
+local function syncMainTransform()
+	local vp = getViewportSize()
+	if not currentCenter then
+		currentCenter = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+	end
+	currentCenter = clampCenter(currentCenter, currentSize)
+	Main.Size = UDim2.fromOffset(currentSize.X, currentSize.Y)
+	Main.Position = UDim2.fromOffset(currentCenter.X, currentCenter.Y)
+end
+
+local function isPointerOverClose(pos)
+	local absPos = Close.AbsolutePosition
+	local absSize = Close.AbsoluteSize
+	return pos.X >= absPos.X and pos.X <= absPos.X + absSize.X
+		and pos.Y >= absPos.Y and pos.Y <= absPos.Y + absSize.Y
+end
+
+local function beginDrag(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		local pos = getPointerPos()
+		if isPointerOverClose(pos) then
+			return
+		end
+		syncMainTransform()
 		resizing = false
 		dragging = true
-		dragOffset = getPointerPos() - Main.AbsolutePosition
+		dragOffset = pos - currentCenter
 	end
 end
 
-DragBar.InputBegan:Connect(startDrag)
-Sidebar.InputBegan:Connect(startDrag)
+DragBar.InputBegan:Connect(beginDrag)
+Sidebar.InputBegan:Connect(beginDrag)
 
 ResizeHandle.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		syncMainTransform()
 		dragging = false
 		resizing = true
 		resizeStartMouse = getPointerPos()
-		resizeStartSize = Main.AbsoluteSize
+		resizeStartSize = currentSize
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		local pos = getPointerPos()
+		if dragging then
+			currentCenter = clampCenter(pos - dragOffset, currentSize)
+			Main.Position = UDim2.fromOffset(currentCenter.X, currentCenter.Y)
+		elseif resizing then
+			local delta = pos - resizeStartMouse
+			local w = math.clamp(resizeStartSize.X + delta.X, MIN_SIZE.X, MAX_SIZE.X)
+			local h = math.clamp(resizeStartSize.Y + delta.Y, MIN_SIZE.Y, MAX_SIZE.Y)
+			currentSize = Vector2.new(w, h)
+			syncMainTransform()
+		end
 	end
 end)
 
@@ -1297,6 +1286,34 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
+local function setGuiVisible(visible)
+	GuiVisible = visible
+	dragging = false
+	resizing = false
+	if visible then
+		syncMainTransform()
+		Main.Visible = true
+		MainScale.Scale = 0.96
+		TweenService:Create(MainScale, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+		redrawShapePreview()
+	else
+		Main.Visible = false
+	end
+end
+
+local function handleClose()
+	PetsDrawing = false
+	AutoCoins = false
+	KillAll = false
+	for _, fn in ipairs(toggleUpdaters) do fn(false) end
+	setGuiVisible(false)
+end
+
+Close.MouseButton1Click:Connect(handleClose)
+Close.Activated:Connect(handleClose)
+
 local smoothRootPos = nil
 
 RunService.RenderStepped:Connect(function(dt)
@@ -1305,28 +1322,9 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	ResizeHandle.TextColor3 = THEMES[CURRENT_THEME_NAME].AccentB
 
-	local pos = getPointerPos()
-	if dragging then
-		local newPos = pos - dragOffset
-		targetPos = UDim2.fromOffset(newPos.X, newPos.Y)
-	elseif resizing then
-		local delta = pos - resizeStartMouse
-		local w = math.clamp(resizeStartSize.X + delta.X, MIN_SIZE.X, MAX_SIZE.X)
-		local h = math.clamp(resizeStartSize.Y + delta.Y, MIN_SIZE.Y, MAX_SIZE.Y)
-		targetSize = UDim2.fromOffset(w, h)
+	if Main.Visible and not dragging and not resizing then
+		syncMainTransform()
 	end
-
-	local uiAlpha = math.clamp(dt * 18, 0, 1)
-	local curPos = Main.Position
-	Main.Position = UDim2.fromOffset(
-		curPos.X.Offset + (targetPos.X.Offset - curPos.X.Offset) * uiAlpha,
-		curPos.Y.Offset + (targetPos.Y.Offset - curPos.Y.Offset) * uiAlpha
-	)
-	local curSize = Main.Size
-	Main.Size = UDim2.fromOffset(
-		curSize.X.Offset + (targetSize.X.Offset - curSize.X.Offset) * uiAlpha,
-		curSize.Y.Offset + (targetSize.Y.Offset - curSize.Y.Offset) * uiAlpha
-	)
 
 	if PetsDrawing and #ShapePoints > 0 then
 		local character = Player.Character
@@ -1364,19 +1362,6 @@ RunService.RenderStepped:Connect(function(dt)
 	else
 		smoothRootPos = nil
 	end
-end)
-
-Close.MouseButton1Click:Connect(function()
-	PetsDrawing = false
-	GuiVisible = false
-	TweenService:Create(MainScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-		Scale = 0.9,
-	}):Play()
-	task.delay(0.18, function()
-		if not GuiVisible then
-			Main.Visible = false
-		end
-	end)
 end)
 
 local function getTargetPart(instance)
@@ -1447,27 +1432,6 @@ local function runKillOnce()
 end
 
 KillOnceBtn.MouseButton1Click:Connect(runKillOnce)
-
-local function setGuiVisible(visible)
-	GuiVisible = visible
-	if visible then
-		Main.Visible = true
-		MainScale.Scale = 0.92
-		TweenService:Create(MainScale, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-			Scale = 1,
-		}):Play()
-	else
-		local t = TweenService:Create(MainScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-			Scale = 0.92,
-		})
-		t:Play()
-		t.Completed:Once(function()
-			if not GuiVisible then
-				Main.Visible = false
-			end
-		end)
-	end
-end
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if listeningKeyField then
@@ -1547,32 +1511,4 @@ task.spawn(function()
 	end
 end)
 
-task.spawn(function()
-	local steps = {
-		{ text = "Loading assets...", width = 0.35, waitTime = 0.8 },
-		{ text = "Building shapes...", width = 0.72, waitTime = 0.9 },
-		{ text = "Ready.", width = 1.0, waitTime = 0.6 },
-	}
-	for _, step in ipairs(steps) do
-		LoaderStatus.Text = step.text
-		TweenService:Create(BarFill, TweenInfo.new(step.waitTime * 0.85, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-			Size = UDim2.new(step.width, 0, 1, 0),
-		}):Play()
-		task.wait(step.waitTime)
-	end
-
-	TweenService:Create(LoaderOverlay, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
-		BackgroundTransparency = 1,
-	}):Play()
-	TweenService:Create(LoaderCard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
-		BackgroundTransparency = 1,
-	}):Play()
-	TweenService:Create(LoaderTitle, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
-	TweenService:Create(LoaderStatus, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
-	TweenService:Create(BarTrack, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(BarFill, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-
-	task.wait(0.38)
-	LoaderOverlay:Destroy()
-	setGuiVisible(true)
-end)
+setGuiVisible(true)
