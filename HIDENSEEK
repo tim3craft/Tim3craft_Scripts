@@ -1,0 +1,1578 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local Folder = workspace:FindFirstChild("GameObjects")
+workspace.ChildAdded:Connect(function(child)
+	if child.Name == "GameObjects" then
+		Folder = child
+	end
+end)
+
+local CollectRemote = ReplicatedStorage:FindFirstChild("CollectCredit")
+
+local AutoCoins = false
+local KillAll = false
+local PetsDrawing = false
+local PetsLoop = true
+local PetsVertical = false
+local GuiVisible = true
+local SelectedShape = "Circle"
+local ShapeOrigin = nil
+local ShapeProgress = 0
+local ShapePoints = {}
+local Cooldowns = setmetatable({}, { __mode = "k" })
+
+local Config = {
+	ToggleGui = Enum.KeyCode.Z,
+	ToggleCoins = Enum.KeyCode.C,
+	ToggleKillAll = Enum.KeyCode.K,
+	KillOnce = Enum.KeyCode.V,
+	TogglePets = Enum.KeyCode.P,
+	CoinDelay = 0.12,
+	PlayerDelay = 0.22,
+	TeleportHeight = 3,
+	PetScale = 10,
+	PetSpeed = 40,
+	PetHeight = 0,
+}
+
+local THEMES = {
+	Slate = {
+		BackdropA = Color3.fromRGB(22, 24, 28),
+		BackdropB = Color3.fromRGB(13, 14, 17),
+		SidebarA = Color3.fromRGB(30, 32, 37),
+		SidebarB = Color3.fromRGB(18, 20, 24),
+		SurfaceA = Color3.fromRGB(48, 52, 59),
+		SurfaceB = Color3.fromRGB(34, 37, 43),
+		Border = Color3.fromRGB(115, 122, 134),
+		AccentA = Color3.fromRGB(178, 186, 198),
+		AccentB = Color3.fromRGB(220, 226, 235),
+		Text = Color3.fromRGB(242, 245, 248),
+		SubText = Color3.fromRGB(164, 171, 182),
+		PillOff = Color3.fromRGB(64, 69, 78),
+		MainTrans = 0.05,
+		SidebarTrans = 0.05,
+		CardTrans = 0.10,
+	},
+	Glass = {
+		BackdropA = Color3.fromRGB(38, 46, 68),
+		BackdropB = Color3.fromRGB(20, 26, 42),
+		SidebarA = Color3.fromRGB(48, 58, 84),
+		SidebarB = Color3.fromRGB(26, 33, 54),
+		SurfaceA = Color3.fromRGB(78, 92, 128),
+		SurfaceB = Color3.fromRGB(52, 64, 96),
+		Border = Color3.fromRGB(210, 226, 255),
+		AccentA = Color3.fromRGB(150, 200, 255),
+		AccentB = Color3.fromRGB(225, 242, 255),
+		Text = Color3.fromRGB(252, 254, 255),
+		SubText = Color3.fromRGB(204, 216, 242),
+		PillOff = Color3.fromRGB(88, 100, 134),
+		MainTrans = 0.42,
+		SidebarTrans = 0.36,
+		CardTrans = 0.35,
+	},
+	NeonPurple = {
+		BackdropA = Color3.fromRGB(32, 9, 58),
+		BackdropB = Color3.fromRGB(13, 6, 30),
+		SidebarA = Color3.fromRGB(44, 14, 76),
+		SidebarB = Color3.fromRGB(20, 10, 42),
+		SurfaceA = Color3.fromRGB(56, 22, 96),
+		SurfaceB = Color3.fromRGB(34, 14, 64),
+		Border = Color3.fromRGB(204, 88, 255),
+		AccentA = Color3.fromRGB(217, 70, 239),
+		AccentB = Color3.fromRGB(129, 140, 248),
+		Text = Color3.fromRGB(250, 245, 255),
+		SubText = Color3.fromRGB(198, 174, 228),
+		PillOff = Color3.fromRGB(74, 38, 112),
+		MainTrans = 0.06,
+		SidebarTrans = 0.06,
+		CardTrans = 0.10,
+	},
+	Emerald = {
+		BackdropA = Color3.fromRGB(8, 36, 30),
+		BackdropB = Color3.fromRGB(8, 20, 34),
+		SidebarA = Color3.fromRGB(12, 48, 40),
+		SidebarB = Color3.fromRGB(10, 26, 42),
+		SurfaceA = Color3.fromRGB(18, 60, 52),
+		SurfaceB = Color3.fromRGB(14, 40, 56),
+		Border = Color3.fromRGB(52, 218, 176),
+		AccentA = Color3.fromRGB(16, 185, 129),
+		AccentB = Color3.fromRGB(45, 212, 191),
+		Text = Color3.fromRGB(238, 255, 250),
+		SubText = Color3.fromRGB(156, 208, 194),
+		PillOff = Color3.fromRGB(28, 72, 62),
+		MainTrans = 0.06,
+		SidebarTrans = 0.06,
+		CardTrans = 0.10,
+	},
+}
+
+local function samplePolyline(verts, stepsPerEdge, closed)
+	local pts = {}
+	local count = closed and #verts or (#verts - 1)
+	for i = 1, count do
+		local a = verts[i]
+		local b = verts[(i % #verts) + 1]
+		for s = 0, stepsPerEdge - 1 do
+			local t = s / stepsPerEdge
+			table.insert(pts, a:Lerp(b, t))
+		end
+	end
+	if not closed and #verts > 0 then
+		table.insert(pts, verts[#verts])
+	end
+	return pts
+end
+
+local function regularPoly(n, stepsPerEdge, rotOffset)
+	local verts = {}
+	local off = rotOffset or 0
+	for i = 0, n - 1 do
+		local a = (i / n) * math.pi * 2 + off
+		table.insert(verts, Vector3.new(math.cos(a), 0, math.sin(a)))
+	end
+	return samplePolyline(verts, stepsPerEdge or 6, true)
+end
+
+local SHAPE_NAMES = {
+	"Circle", "Square", "Rectangle", "Triangle", "Right Triangle",
+	"Pentagon", "Hexagon", "Octagon", "Star", "Diamond",
+	"Heart", "Cross", "Arrow", "Spiral", "Figure-8",
+	"Sine Wave", "Crescent", "Sphere", "Helix", "Cube",
+	"Pyramid", "Lissajous", "Torus", "Mobius", "Zigzag",
+	"Sawtooth", "Teardrop", "Rose Curve", "Checkmark",
+}
+
+local function buildShapePoints(name)
+	local pts = {}
+	if name == "Circle" then
+		for i = 0, 47 do
+			local a = (i / 48) * math.pi * 2
+			table.insert(pts, Vector3.new(math.cos(a), 0, math.sin(a)))
+		end
+	elseif name == "Square" then
+		pts = regularPoly(4, 8, math.pi / 4)
+	elseif name == "Rectangle" then
+		pts = samplePolyline({
+			Vector3.new(-1.2, 0, -0.7), Vector3.new(1.2, 0, -0.7),
+			Vector3.new(1.2, 0, 0.7), Vector3.new(-1.2, 0, 0.7),
+		}, 8, true)
+	elseif name == "Triangle" then
+		pts = regularPoly(3, 10, -math.pi / 2)
+	elseif name == "Right Triangle" then
+		pts = samplePolyline({
+			Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1),
+		}, 10, true)
+	elseif name == "Pentagon" then
+		pts = regularPoly(5, 7, -math.pi / 2)
+	elseif name == "Hexagon" then
+		pts = regularPoly(6, 6, 0)
+	elseif name == "Octagon" then
+		pts = regularPoly(8, 5, math.pi / 8)
+	elseif name == "Star" then
+		local verts = {}
+		for i = 0, 9 do
+			local a = (i / 10) * math.pi * 2 - math.pi / 2
+			local r = (i % 2 == 0) and 1.0 or 0.42
+			table.insert(verts, Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+		end
+		pts = samplePolyline(verts, 4, true)
+	elseif name == "Diamond" then
+		pts = samplePolyline({
+			Vector3.new(0, 0, -1.1), Vector3.new(0.8, 0, 0),
+			Vector3.new(0, 0, 1.1), Vector3.new(-0.8, 0, 0),
+		}, 8, true)
+	elseif name == "Heart" then
+		for i = 0, 59 do
+			local t = (i / 60) * math.pi * 2
+			local x = 16 * (math.sin(t) ^ 3)
+			local z = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+			table.insert(pts, Vector3.new(x / 16, 0, z / 16))
+		end
+	elseif name == "Cross" then
+		local w, l = 0.32, 1.0
+		pts = samplePolyline({
+			Vector3.new(-w, 0, -l), Vector3.new(w, 0, -l), Vector3.new(w, 0, -w),
+			Vector3.new(l, 0, -w), Vector3.new(l, 0, w), Vector3.new(w, 0, w),
+			Vector3.new(w, 0, l), Vector3.new(-w, 0, l), Vector3.new(-w, 0, w),
+			Vector3.new(-l, 0, w), Vector3.new(-l, 0, -w), Vector3.new(-w, 0, -w),
+		}, 4, true)
+	elseif name == "Arrow" then
+		pts = samplePolyline({
+			Vector3.new(-1.1, 0, -0.35), Vector3.new(0.25, 0, -0.35),
+			Vector3.new(0.25, 0, -0.8), Vector3.new(1.15, 0, 0),
+			Vector3.new(0.25, 0, 0.8), Vector3.new(0.25, 0, 0.35),
+			Vector3.new(-1.1, 0, 0.35),
+		}, 5, true)
+	elseif name == "Spiral" then
+		for i = 0, 63 do
+			local t = i / 63
+			local a = t * math.pi * 6
+			table.insert(pts, Vector3.new(math.cos(a) * t, 0, math.sin(a) * t))
+		end
+	elseif name == "Figure-8" then
+		for i = 0, 59 do
+			local t = (i / 60) * math.pi * 2
+			table.insert(pts, Vector3.new(math.sin(t), 0, math.sin(2 * t) * 0.55))
+		end
+	elseif name == "Sine Wave" then
+		for i = 0, 49 do
+			local t = i / 49
+			local x = (t - 0.5) * 2.4
+			table.insert(pts, Vector3.new(x, 0, math.sin(t * math.pi * 4) * 0.65))
+		end
+	elseif name == "Crescent" then
+		for i = 0, 24 do
+			local a = -math.pi * 0.75 + (i / 24) * math.pi * 1.5
+			table.insert(pts, Vector3.new(math.cos(a), 0, math.sin(a)))
+		end
+		for i = 24, 0, -1 do
+			local a = -math.pi * 0.65 + (i / 24) * math.pi * 1.3
+			table.insert(pts, Vector3.new(math.cos(a) * 0.65 + 0.35, 0, math.sin(a) * 0.82))
+		end
+	elseif name == "Sphere" then
+		for i = 0, 71 do
+			local t = i / 71
+			local lat = (t - 0.5) * math.pi * 0.9
+			local lon = t * math.pi * 12
+			local r = math.cos(lat)
+			table.insert(pts, Vector3.new(r * math.cos(lon), math.sin(lat) + 1, r * math.sin(lon)))
+		end
+	elseif name == "Helix" then
+		for i = 0, 63 do
+			local t = i / 63
+			local a = t * math.pi * 6
+			table.insert(pts, Vector3.new(math.cos(a), t * 1.8, math.sin(a)))
+		end
+	elseif name == "Cube" then
+		local v = {
+			Vector3.new(-0.8, 0, -0.8), Vector3.new(0.8, 0, -0.8),
+			Vector3.new(0.8, 0, 0.8), Vector3.new(-0.8, 0, 0.8),
+			Vector3.new(-0.8, 1.4, -0.8), Vector3.new(0.8, 1.4, -0.8),
+			Vector3.new(0.8, 1.4, 0.8), Vector3.new(-0.8, 1.4, 0.8),
+		}
+		pts = samplePolyline({
+			v[1], v[2], v[3], v[4], v[1],
+			v[5], v[6], v[2], v[6], v[7],
+			v[3], v[7], v[8], v[4], v[8], v[5],
+		}, 4, false)
+	elseif name == "Pyramid" then
+		local top = Vector3.new(0, 1.5, 0)
+		local b1 = Vector3.new(-0.9, 0, -0.9)
+		local b2 = Vector3.new(0.9, 0, -0.9)
+		local b3 = Vector3.new(0.9, 0, 0.9)
+		local b4 = Vector3.new(-0.9, 0, 0.9)
+		pts = samplePolyline({b1, b2, b3, b4, b1, top, b2, top, b3, top, b4}, 5, false)
+	elseif name == "Lissajous" then
+		for i = 0, 79 do
+			local t = (i / 80) * math.pi * 2
+			table.insert(pts, Vector3.new(math.sin(3 * t), math.sin(2 * t) * 0.5 + 0.6, math.sin(4 * t)))
+		end
+	elseif name == "Torus" then
+		for i = 0, 79 do
+			local t = (i / 80) * math.pi * 2
+			local p = t * 8
+			local r = 0.85 + 0.3 * math.cos(p)
+			table.insert(pts, Vector3.new(r * math.cos(t), 0.3 * math.sin(p) + 0.4, r * math.sin(t)))
+		end
+	elseif name == "Mobius" then
+		for i = 0, 71 do
+			local u = (i / 72) * math.pi * 2
+			local v = math.sin(u * 2) * 0.35
+			local r = 1.0 + v * math.cos(u * 0.5)
+			table.insert(pts, Vector3.new(r * math.cos(u), v * math.sin(u * 0.5) + 0.5, r * math.sin(u)))
+		end
+	elseif name == "Zigzag" then
+		local verts = {}
+		for i = 0, 8 do
+			local x = -1.2 + (i / 8) * 2.4
+			local z = (i % 2 == 0) and -0.6 or 0.6
+			table.insert(verts, Vector3.new(x, 0, z))
+		end
+		pts = samplePolyline(verts, 5, false)
+	elseif name == "Sawtooth" then
+		local verts = {}
+		for i = 0, 4 do
+			local x = -1.2 + (i / 4) * 2.4
+			table.insert(verts, Vector3.new(x, 0, -0.55))
+			table.insert(verts, Vector3.new(x + 0.45, 0, 0.55))
+		end
+		pts = samplePolyline(verts, 4, false)
+	elseif name == "Teardrop" then
+		for i = 0, 59 do
+			local t = (i / 60) * math.pi * 2
+			local x = math.cos(t)
+			local z = math.sin(t) * (math.sin(t * 0.5) ^ 2 + 0.25)
+			table.insert(pts, Vector3.new(x, 0, z))
+		end
+	elseif name == "Rose Curve" then
+		for i = 0, 79 do
+			local t = (i / 80) * math.pi * 2
+			local r = math.cos(4 * t)
+			table.insert(pts, Vector3.new(r * math.cos(t), 0, r * math.sin(t)))
+		end
+	elseif name == "Checkmark" then
+		pts = samplePolyline({
+			Vector3.new(-0.9, 0, 0.05),
+			Vector3.new(-0.25, 0, 0.7),
+			Vector3.new(1.0, 0, -0.75),
+		}, 12, false)
+	end
+	return pts
+end
+
+local function orientOffset(pt, vertical)
+	if vertical then
+		return Vector3.new(pt.X, -pt.Z, pt.Y)
+	end
+	return Vector3.new(0, pt.Y - pt.Z, 0)
+end
+
+local function sampleShapeAt(progress)
+	local n = #ShapePoints
+	if n == 0 then
+		return Vector3.zero
+	end
+	if n == 1 then
+		return orientOffset(ShapePoints[1], PetsVertical)
+	end
+	local wrapped = progress % n
+	local i0 = math.floor(wrapped) + 1
+	local alpha = wrapped - math.floor(wrapped)
+	local i1 = (i0 % n) + 1
+	local p0 = orientOffset(ShapePoints[i0], PetsVertical)
+	local p1 = orientOffset(ShapePoints[i1], PetsVertical)
+	return p0:Lerp(p1, alpha)
+end
+
+ShapePoints = buildShapePoints(SelectedShape)
+
+local CURRENT_THEME_NAME = "Slate"
+local MIN_SIZE = Vector2.new(470, 360)
+local MAX_SIZE = Vector2.new(900, 680)
+local SIDEBAR_WIDTH = 148
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "Tim3craftHideAndSeekUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+local LoaderOverlay = Instance.new("Frame")
+LoaderOverlay.Name = "LoaderOverlay"
+LoaderOverlay.Size = UDim2.fromScale(1, 1)
+LoaderOverlay.BackgroundColor3 = Color3.fromRGB(12, 13, 16)
+LoaderOverlay.BorderSizePixel = 0
+LoaderOverlay.ZIndex = 100
+LoaderOverlay.Parent = ScreenGui
+
+local LoaderCard = Instance.new("Frame")
+LoaderCard.Size = UDim2.fromOffset(360, 156)
+LoaderCard.Position = UDim2.new(0.5, -180, 0.5, -78)
+LoaderCard.BackgroundColor3 = Color3.fromRGB(24, 26, 31)
+LoaderCard.BorderSizePixel = 0
+LoaderCard.ZIndex = 101
+LoaderCard.Parent = LoaderOverlay
+Instance.new("UICorner", LoaderCard).CornerRadius = UDim.new(0, 14)
+
+local LoaderStroke = Instance.new("UIStroke")
+LoaderStroke.Color = Color3.fromRGB(120, 127, 138)
+LoaderStroke.Thickness = 1.2
+LoaderStroke.Parent = LoaderCard
+
+local LoaderTitle = Instance.new("TextLabel")
+LoaderTitle.Size = UDim2.new(1, -32, 0, 28)
+LoaderTitle.Position = UDim2.fromOffset(16, 22)
+LoaderTitle.BackgroundTransparency = 1
+LoaderTitle.Text = "Tim3craft | Hide and seek UI |"
+LoaderTitle.TextColor3 = Color3.fromRGB(242, 245, 248)
+LoaderTitle.Font = Enum.Font.GothamBold
+LoaderTitle.TextSize = 16
+LoaderTitle.ZIndex = 102
+LoaderTitle.Parent = LoaderCard
+
+local LoaderStatus = Instance.new("TextLabel")
+LoaderStatus.Size = UDim2.new(1, -32, 0, 20)
+LoaderStatus.Position = UDim2.fromOffset(16, 54)
+LoaderStatus.BackgroundTransparency = 1
+LoaderStatus.Text = "Initializing..."
+LoaderStatus.TextColor3 = Color3.fromRGB(164, 171, 182)
+LoaderStatus.Font = Enum.Font.Gotham
+LoaderStatus.TextSize = 12
+LoaderStatus.ZIndex = 102
+LoaderStatus.Parent = LoaderCard
+
+local BarTrack = Instance.new("Frame")
+BarTrack.Size = UDim2.new(1, -40, 0, 10)
+BarTrack.Position = UDim2.fromOffset(20, 94)
+BarTrack.BackgroundColor3 = Color3.fromRGB(45, 48, 55)
+BarTrack.BorderSizePixel = 0
+BarTrack.ZIndex = 102
+BarTrack.Parent = LoaderCard
+Instance.new("UICorner", BarTrack).CornerRadius = UDim.new(1, 0)
+
+local BarFill = Instance.new("Frame")
+BarFill.Size = UDim2.new(0, 0, 1, 0)
+BarFill.BackgroundColor3 = Color3.fromRGB(220, 226, 235)
+BarFill.BorderSizePixel = 0
+BarFill.ZIndex = 103
+BarFill.Parent = BarTrack
+Instance.new("UICorner", BarFill).CornerRadius = UDim.new(1, 0)
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(590, 420)
+Main.Position = UDim2.new(0.5, -295, 0.5, -210)
+Main.BackgroundColor3 = Color3.new(1, 1, 1)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.ClipsDescendants = true
+Main.Visible = false
+Main.Parent = ScreenGui
+
+local MainScale = Instance.new("UIScale")
+MainScale.Scale = 0.92
+MainScale.Parent = Main
+
+local MainGrad = Instance.new("UIGradient")
+MainGrad.Rotation = 135
+MainGrad.Parent = Main
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 14)
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Thickness = 1.4
+MainStroke.Parent = Main
+
+local StrokeGrad = Instance.new("UIGradient")
+StrokeGrad.Parent = MainStroke
+
+local Sidebar = Instance.new("Frame")
+Sidebar.Name = "Sidebar"
+Sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0)
+Sidebar.BackgroundColor3 = Color3.new(1, 1, 1)
+Sidebar.BorderSizePixel = 0
+Sidebar.Active = true
+Sidebar.ZIndex = 2
+Sidebar.Parent = Main
+
+local SidebarGrad = Instance.new("UIGradient")
+SidebarGrad.Rotation = 90
+SidebarGrad.Parent = Sidebar
+
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 14)
+
+local SidebarSeam = Instance.new("Frame")
+SidebarSeam.Size = UDim2.new(0, 14, 1, 0)
+SidebarSeam.Position = UDim2.new(1, -14, 0, 0)
+SidebarSeam.BackgroundColor3 = Color3.new(1, 1, 1)
+SidebarSeam.BorderSizePixel = 0
+SidebarSeam.ZIndex = 2
+SidebarSeam.Parent = Sidebar
+
+local SidebarSeamGrad = Instance.new("UIGradient")
+SidebarSeamGrad.Rotation = 90
+SidebarSeamGrad.Parent = SidebarSeam
+
+local SidebarDivider = Instance.new("Frame")
+SidebarDivider.Size = UDim2.new(0, 1, 1, 0)
+SidebarDivider.Position = UDim2.new(1, -1, 0, 0)
+SidebarDivider.BorderSizePixel = 0
+SidebarDivider.ZIndex = 3
+SidebarDivider.Parent = Sidebar
+
+local BrandLabel = Instance.new("TextLabel")
+BrandLabel.Size = UDim2.new(1, -16, 0, 34)
+BrandLabel.Position = UDim2.fromOffset(10, 12)
+BrandLabel.BackgroundTransparency = 1
+BrandLabel.Text = "Tim3craft | Hide and seek UI |"
+BrandLabel.Font = Enum.Font.GothamBold
+BrandLabel.TextSize = 11
+BrandLabel.TextWrapped = true
+BrandLabel.TextXAlignment = Enum.TextXAlignment.Left
+BrandLabel.ZIndex = 4
+BrandLabel.Parent = Sidebar
+
+local NavHolder = Instance.new("Frame")
+NavHolder.Size = UDim2.new(1, 0, 1, -106)
+NavHolder.Position = UDim2.fromOffset(0, 58)
+NavHolder.BackgroundTransparency = 1
+NavHolder.ZIndex = 3
+NavHolder.Parent = Sidebar
+
+local NavLayout = Instance.new("UIListLayout")
+NavLayout.Padding = UDim.new(0, 6)
+NavLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
+NavLayout.Parent = NavHolder
+
+local StatusChip = Instance.new("TextLabel")
+StatusChip.Size = UDim2.new(1, -18, 0, 30)
+StatusChip.Position = UDim2.new(0, 9, 1, -40)
+StatusChip.BackgroundColor3 = Color3.fromRGB(28, 30, 48)
+StatusChip.Text = "IDLE"
+StatusChip.Font = Enum.Font.GothamBold
+StatusChip.TextSize = 10
+StatusChip.ZIndex = 4
+StatusChip.Parent = Sidebar
+Instance.new("UICorner", StatusChip).CornerRadius = UDim.new(0, 8)
+
+local DragBar = Instance.new("TextButton")
+DragBar.Name = "DragBar"
+DragBar.Size = UDim2.new(1, -SIDEBAR_WIDTH - 54, 0, 58)
+DragBar.Position = UDim2.fromOffset(SIDEBAR_WIDTH, 0)
+DragBar.BackgroundTransparency = 1
+DragBar.Text = ""
+DragBar.AutoButtonColor = false
+DragBar.ZIndex = 4
+DragBar.Parent = Main
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -16, 0, 24)
+Title.Position = UDim2.fromOffset(18, 11)
+Title.BackgroundTransparency = 1
+Title.Text = "Tim3craft | Hide and seek UI |"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.ZIndex = 5
+Title.Parent = DragBar
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(1, -16, 0, 16)
+Subtitle.Position = UDim2.fromOffset(18, 35)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "Controls  •  Press Z to toggle UI"
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.TextSize = 11
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.ZIndex = 5
+Subtitle.Parent = DragBar
+
+local Close = Instance.new("TextButton")
+Close.Name = "Close"
+Close.Size = UDim2.fromOffset(34, 34)
+Close.Position = UDim2.new(1, -44, 0, 12)
+Close.BackgroundTransparency = 1
+Close.BorderSizePixel = 0
+Close.Text = "X"
+Close.Font = Enum.Font.GothamBold
+Close.TextSize = 16
+Close.AutoButtonColor = false
+Close.ZIndex = 8
+Close.Parent = Main
+
+local PageHost = Instance.new("Frame")
+PageHost.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -64)
+PageHost.Position = UDim2.fromOffset(SIDEBAR_WIDTH, 62)
+PageHost.BackgroundTransparency = 1
+PageHost.ZIndex = 3
+PageHost.Parent = Main
+
+local navButtons = {}
+local pages = {}
+local themedCards = {}
+local themedStrokes = {}
+local themedLabels = {}
+local themedSubLabels = {}
+local toggleUpdaters = {}
+local themeButtons = {}
+local keybindButtons = {}
+local shapeButtons = {}
+local currentPageName = "Controls"
+
+local function createPage(name)
+	local sf = Instance.new("ScrollingFrame")
+	sf.Name = name .. "Page"
+	sf.Size = UDim2.fromScale(1, 1)
+	sf.Position = UDim2.fromOffset(0, 0)
+	sf.BackgroundTransparency = 1
+	sf.BorderSizePixel = 0
+	sf.ScrollBarThickness = 4
+	sf.CanvasSize = UDim2.new(0, 0, 0, 0)
+	sf.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sf.Visible = false
+	sf.ZIndex = 3
+	sf.Parent = PageHost
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 16)
+	pad.PaddingRight = UDim.new(0, 16)
+	pad.PaddingBottom = UDim.new(0, 26)
+	pad.Parent = sf
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 12)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = sf
+
+	pages[name] = sf
+	return sf
+end
+
+local ControlsPage = createPage("Controls")
+local PetsPage = createPage("Pets")
+local ThemesPage = createPage("Themes")
+local SettingsPage = createPage("Settings")
+
+local function updateStatusChip()
+	local theme = THEMES[CURRENT_THEME_NAME]
+	local active = {}
+	if PetsDrawing then
+		table.insert(active, PetsVertical and "VERT" or "UP/DOWN")
+	else
+		if AutoCoins then table.insert(active, "COINS") end
+		if KillAll then table.insert(active, "KILL ALL") end
+	end
+
+	if #active == 0 then
+		StatusChip.Text = "IDLE"
+		StatusChip.TextColor3 = theme.SubText
+	else
+		StatusChip.Text = table.concat(active, " · ")
+		StatusChip.TextColor3 = theme.AccentB
+	end
+end
+
+local function makeCard(parent, height, order)
+	local card = Instance.new("Frame")
+	card.LayoutOrder = order
+	card.Size = UDim2.new(1, 0, 0, height)
+	card.BackgroundColor3 = Color3.new(1, 1, 1)
+	card.BorderSizePixel = 0
+	card.ZIndex = 4
+	card.Parent = parent
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+	local grad = Instance.new("UIGradient")
+	grad.Parent = card
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1
+	stroke.Parent = card
+
+	table.insert(themedCards, { frame = card, grad = grad })
+	table.insert(themedStrokes, stroke)
+	return card, stroke
+end
+
+local function makeToggle(parent, text, subtitle, order, getState, setState)
+	local card, stroke = makeCard(parent, 60, order)
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromScale(1, 1)
+	btn.BackgroundTransparency = 1
+	btn.Text = ""
+	btn.ZIndex = 5
+	btn.Parent = card
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -90, 0, 22)
+	lbl.Position = UDim2.fromOffset(14, 9)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = text
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.TextSize = 14
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = card
+
+	local desc = Instance.new("TextLabel")
+	desc.Size = UDim2.new(1, -90, 0, 16)
+	desc.Position = UDim2.fromOffset(14, 32)
+	desc.BackgroundTransparency = 1
+	desc.Text = subtitle
+	desc.Font = Enum.Font.Gotham
+	desc.TextSize = 11
+	desc.TextXAlignment = Enum.TextXAlignment.Left
+	desc.ZIndex = 6
+	desc.Parent = card
+
+	local pill = Instance.new("Frame")
+	pill.Size = UDim2.fromOffset(50, 26)
+	pill.Position = UDim2.new(1, -64, 0.5, -13)
+	pill.ZIndex = 6
+	pill.Parent = card
+	Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.fromOffset(20, 20)
+	knob.Position = UDim2.fromOffset(3, 3)
+	knob.BackgroundColor3 = Color3.new(1, 1, 1)
+	knob.ZIndex = 7
+	knob.Parent = pill
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+	table.insert(themedLabels, lbl)
+	table.insert(themedSubLabels, desc)
+
+	local function refreshVisual(instant)
+		local theme = THEMES[CURRENT_THEME_NAME]
+		local enabled = getState()
+		local dur = instant and 0 or 0.18
+		TweenService:Create(pill, TweenInfo.new(dur, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			BackgroundColor3 = enabled and theme.AccentB or theme.PillOff,
+		}):Play()
+		TweenService:Create(knob, TweenInfo.new(dur, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Position = enabled and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3),
+		}):Play()
+		TweenService:Create(stroke, TweenInfo.new(dur, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Color = enabled and theme.AccentB or theme.Border,
+		}):Play()
+		updateStatusChip()
+	end
+
+	table.insert(toggleUpdaters, refreshVisual)
+
+	btn.MouseButton1Click:Connect(function()
+		setState(not getState())
+		for _, fn in ipairs(toggleUpdaters) do fn(false) end
+	end)
+
+	refreshVisual(true)
+end
+
+local function makeNumberRow(parent, labelText, configKey, step, minVal, maxVal, order)
+	local card = makeCard(parent, 52, order)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -170, 1, 0)
+	lbl.Position = UDim2.fromOffset(14, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.TextSize = 13
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = card
+
+	local valLbl = Instance.new("TextLabel")
+	valLbl.Size = UDim2.fromOffset(56, 32)
+	valLbl.Position = UDim2.new(1, -116, 0.5, -16)
+	valLbl.BackgroundTransparency = 1
+	valLbl.Text = tostring(Config[configKey])
+	valLbl.Font = Enum.Font.GothamBold
+	valLbl.TextSize = 12
+	valLbl.ZIndex = 6
+	valLbl.Parent = card
+
+	local minus = Instance.new("TextButton")
+	minus.Size = UDim2.fromOffset(30, 32)
+	minus.Position = UDim2.new(1, -150, 0.5, -16)
+	minus.Text = "-"
+	minus.Font = Enum.Font.GothamBold
+	minus.TextSize = 15
+	minus.ZIndex = 7
+	minus.Parent = card
+	Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 7)
+
+	local plus = Instance.new("TextButton")
+	plus.Size = UDim2.fromOffset(30, 32)
+	plus.Position = UDim2.new(1, -44, 0.5, -16)
+	plus.Text = "+"
+	plus.Font = Enum.Font.GothamBold
+	plus.TextSize = 15
+	plus.ZIndex = 7
+	plus.Parent = card
+	Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 7)
+
+	table.insert(themedLabels, lbl)
+	table.insert(themedSubLabels, valLbl)
+
+	local function updateVal(delta)
+		local nextVal = math.clamp(math.round((Config[configKey] + delta) * 100) / 100, minVal, maxVal)
+		Config[configKey] = nextVal
+		valLbl.Text = tostring(nextVal)
+	end
+
+	minus.MouseButton1Click:Connect(function() updateVal(-step) end)
+	plus.MouseButton1Click:Connect(function() updateVal(step) end)
+end
+
+makeToggle(ControlsPage, "Auto-Coins", "Teleport & collect coins/credits continuously", 1, function()
+	return AutoCoins
+end, function(v)
+	AutoCoins = v
+	if v then PetsDrawing = false end
+end)
+
+makeToggle(ControlsPage, "Kill All", "Teleport through all players & activate tool", 2, function()
+	return KillAll
+end, function(v)
+	KillAll = v
+	if v then PetsDrawing = false end
+end)
+
+local KillOnceBtn = Instance.new("TextButton")
+KillOnceBtn.LayoutOrder = 3
+KillOnceBtn.Size = UDim2.new(1, 0, 0, 44)
+KillOnceBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+KillOnceBtn.Text = "Kill All Once"
+KillOnceBtn.TextColor3 = Color3.fromRGB(14, 16, 26)
+KillOnceBtn.Font = Enum.Font.GothamBold
+KillOnceBtn.TextSize = 14
+KillOnceBtn.AutoButtonColor = false
+KillOnceBtn.ZIndex = 5
+KillOnceBtn.Parent = ControlsPage
+Instance.new("UICorner", KillOnceBtn).CornerRadius = UDim.new(0, 10)
+
+local KillOnceGrad = Instance.new("UIGradient")
+KillOnceGrad.Parent = KillOnceBtn
+
+local PreviewCard, PreviewStroke = makeCard(PetsPage, 142, 1)
+local PreviewCanvas = Instance.new("Frame")
+PreviewCanvas.Size = UDim2.new(1, -24, 1, -34)
+PreviewCanvas.Position = UDim2.fromOffset(12, 26)
+PreviewCanvas.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
+PreviewCanvas.BackgroundTransparency = 0.35
+PreviewCanvas.BorderSizePixel = 0
+PreviewCanvas.ClipsDescendants = true
+PreviewCanvas.ZIndex = 5
+PreviewCanvas.Parent = PreviewCard
+Instance.new("UICorner", PreviewCanvas).CornerRadius = UDim.new(0, 8)
+
+local PreviewTitle = Instance.new("TextLabel")
+PreviewTitle.Size = UDim2.new(1, -24, 0, 20)
+PreviewTitle.Position = UDim2.fromOffset(12, 4)
+PreviewTitle.BackgroundTransparency = 1
+PreviewTitle.Text = "Preview: Circle (Up/Down)"
+PreviewTitle.Font = Enum.Font.GothamBold
+PreviewTitle.TextSize = 11
+PreviewTitle.TextXAlignment = Enum.TextXAlignment.Left
+PreviewTitle.ZIndex = 6
+PreviewTitle.Parent = PreviewCard
+table.insert(themedSubLabels, PreviewTitle)
+
+local previewSegments = {}
+
+local function redrawShapePreview()
+	for _, seg in ipairs(previewSegments) do
+		seg:Destroy()
+	end
+	table.clear(previewSegments)
+
+	local pts = buildShapePoints(SelectedShape)
+	if #pts < 2 then return end
+
+	local w = math.max(PreviewCanvas.AbsoluteSize.X, 120)
+	local h = math.max(PreviewCanvas.AbsoluteSize.Y, 80)
+	local cx, cy = w * 0.5, h * 0.5
+	local radius = math.min(w, h) * 0.36
+	local accent = THEMES[CURRENT_THEME_NAME].AccentB
+
+	local function project(pt)
+		local o = orientOffset(pt, PetsVertical)
+		if PetsVertical then
+			return Vector2.new(cx + o.X * radius, cy - o.Y * radius)
+		else
+			return Vector2.new(cx, cy - o.Y * radius)
+		end
+	end
+
+	local prev = project(pts[1])
+	for i = 2, #pts do
+		local curr = project(pts[i])
+		local delta = curr - prev
+		local dist = delta.Magnitude
+		if dist > 0.5 then
+			local seg = Instance.new("Frame")
+			seg.Size = UDim2.fromOffset(dist, 2)
+			seg.Position = UDim2.fromOffset((prev.X + curr.X) * 0.5, (prev.Y + curr.Y) * 0.5)
+			seg.AnchorPoint = Vector2.new(0.5, 0.5)
+			seg.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+			seg.BackgroundColor3 = accent
+			seg.BorderSizePixel = 0
+			seg.ZIndex = 7
+			seg.Parent = PreviewCanvas
+			table.insert(previewSegments, seg)
+		end
+		prev = curr
+	end
+
+	PreviewTitle.Text = string.format("Preview: %s (%s)", SelectedShape, PetsVertical and "Vertical" or "Up/Down")
+end
+
+PreviewCanvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(redrawShapePreview)
+
+local function setShapeOrigin()
+	local character = Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root then
+		ShapeOrigin = root.Position
+	end
+end
+
+makeToggle(PetsPage, "Draw Shape", "Move character smoothly along selected shape", 2, function()
+	return PetsDrawing
+end, function(v)
+	PetsDrawing = v
+	if v then
+		AutoCoins = false
+		KillAll = false
+		ShapeProgress = 0
+		if not ShapeOrigin then
+			setShapeOrigin()
+		end
+	end
+end)
+
+makeToggle(PetsPage, "Vertical Plane", "OFF = Up/Down only  •  ON = Upright 2D shape", 3, function()
+	return PetsVertical
+end, function(v)
+	PetsVertical = v
+	ShapeProgress = 0
+	redrawShapePreview()
+end)
+
+makeToggle(PetsPage, "Loop Shape", "Repeat the shape continuously when active", 4, function()
+	return PetsLoop
+end, function(v)
+	PetsLoop = v
+end)
+
+makeNumberRow(PetsPage, "Shape Scale", "PetScale", 2, 2, 40, 5)
+makeNumberRow(PetsPage, "Draw Speed (pts/s)", "PetSpeed", 5, 10, 120, 6)
+makeNumberRow(PetsPage, "Height Offset", "PetHeight", 1, -10, 20, 7)
+
+local AnchorBtn = Instance.new("TextButton")
+AnchorBtn.LayoutOrder = 8
+AnchorBtn.Size = UDim2.new(1, 0, 0, 38)
+AnchorBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 68)
+AnchorBtn.Text = "Set Center to Current Position"
+AnchorBtn.TextColor3 = Color3.new(1, 1, 1)
+AnchorBtn.Font = Enum.Font.GothamBold
+AnchorBtn.TextSize = 12
+AnchorBtn.ZIndex = 5
+AnchorBtn.Parent = PetsPage
+Instance.new("UICorner", AnchorBtn).CornerRadius = UDim.new(0, 8)
+AnchorBtn.MouseButton1Click:Connect(setShapeOrigin)
+
+local ShapeGridFrame = Instance.new("Frame")
+ShapeGridFrame.LayoutOrder = 9
+ShapeGridFrame.Size = UDim2.new(1, 0, 0, 0)
+ShapeGridFrame.AutomaticSize = Enum.AutomaticSize.Y
+ShapeGridFrame.BackgroundTransparency = 1
+ShapeGridFrame.ZIndex = 4
+ShapeGridFrame.Parent = PetsPage
+
+local ShapeGrid = Instance.new("UIGridLayout")
+ShapeGrid.CellSize = UDim2.new(0.32, -2, 0, 30)
+ShapeGrid.CellPadding = UDim2.fromOffset(6, 6)
+ShapeGrid.SortOrder = Enum.SortOrder.LayoutOrder
+ShapeGrid.Parent = ShapeGridFrame
+
+local function applyTheme()
+	local t = THEMES[CURRENT_THEME_NAME]
+
+	Main.BackgroundTransparency = t.MainTrans
+	MainGrad.Color = ColorSequence.new(t.BackdropA, t.BackdropB)
+
+	Sidebar.BackgroundTransparency = t.SidebarTrans
+	SidebarGrad.Color = ColorSequence.new(t.SidebarA, t.SidebarB)
+	SidebarSeam.BackgroundTransparency = t.SidebarTrans
+	SidebarSeamGrad.Color = ColorSequence.new(t.SidebarA, t.SidebarB)
+	SidebarDivider.BackgroundColor3 = t.Border
+
+	BrandLabel.TextColor3 = t.Text
+	Title.TextColor3 = t.Text
+	Subtitle.TextColor3 = t.SubText
+	Close.TextColor3 = t.Text
+
+	MainStroke.Color = t.Border
+	StrokeGrad.Color = ColorSequence.new(t.AccentA, t.AccentB)
+	KillOnceGrad.Color = ColorSequence.new(t.AccentA, t.AccentB)
+
+	StatusChip.BackgroundColor3 = t.SurfaceA
+	AnchorBtn.BackgroundColor3 = t.SurfaceA
+	AnchorBtn.TextColor3 = t.Text
+	PreviewStroke.Color = t.Border
+
+	LoaderOverlay.BackgroundColor3 = t.BackdropB
+	LoaderCard.BackgroundColor3 = t.SidebarA
+	LoaderStroke.Color = t.Border
+	LoaderTitle.TextColor3 = t.Text
+	LoaderStatus.TextColor3 = t.SubText
+	BarTrack.BackgroundColor3 = t.PillOff
+	BarFill.BackgroundColor3 = t.AccentB
+
+	for _, sf in pairs(pages) do
+		sf.ScrollBarImageColor3 = t.AccentB
+	end
+
+	for _, item in ipairs(themedCards) do
+		item.frame.BackgroundTransparency = t.CardTrans
+		item.grad.Color = ColorSequence.new(t.SurfaceA, t.SurfaceB)
+	end
+
+	for _, stroke in ipairs(themedStrokes) do
+		stroke.Color = t.Border
+	end
+
+	for _, lbl in ipairs(themedLabels) do
+		lbl.TextColor3 = t.Text
+	end
+
+	for _, lbl in ipairs(themedSubLabels) do
+		lbl.TextColor3 = t.SubText
+	end
+
+	for bName, btn in pairs(navButtons) do
+		local active = (bName == currentPageName)
+		TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			BackgroundColor3 = active and t.SurfaceA or t.SidebarA,
+			TextColor3 = active and t.AccentB or t.SubText,
+		}):Play()
+	end
+
+	for name, info in pairs(themeButtons) do
+		local selected = (name == CURRENT_THEME_NAME)
+		info.badge.BackgroundColor3 = selected and t.AccentB or t.PillOff
+		info.badge.TextColor3 = selected and Color3.fromRGB(14, 16, 20) or t.Text
+		info.badge.Text = selected and "ACTIVE" or "APPLY"
+	end
+
+	for sName, btn in pairs(shapeButtons) do
+		local selected = (sName == SelectedShape)
+		btn.BackgroundColor3 = selected and t.AccentB or t.SurfaceA
+		btn.TextColor3 = selected and Color3.fromRGB(14, 16, 20) or t.Text
+	end
+
+	for k, info in pairs(keybindButtons) do
+		info.btn.BackgroundColor3 = t.PillOff
+		info.btn.TextColor3 = t.Text
+		info.btn.Text = Config[k].Name
+	end
+
+	for _, fn in ipairs(toggleUpdaters) do
+		fn(true)
+	end
+
+	redrawShapePreview()
+	updateStatusChip()
+end
+
+for i, sName in ipairs(SHAPE_NAMES) do
+	local sBtn = Instance.new("TextButton")
+	sBtn.LayoutOrder = i
+	sBtn.Text = sName
+	sBtn.Font = Enum.Font.GothamMedium
+	sBtn.TextSize = 11
+	sBtn.AutoButtonColor = false
+	sBtn.ZIndex = 5
+	sBtn.Parent = ShapeGridFrame
+	Instance.new("UICorner", sBtn).CornerRadius = UDim.new(0, 7)
+
+	shapeButtons[sName] = sBtn
+	sBtn.MouseButton1Click:Connect(function()
+		SelectedShape = sName
+		ShapePoints = buildShapePoints(sName)
+		ShapeProgress = 0
+		if currentPageName == "Pets" then
+			Subtitle.Text = "Selected shape: " .. SelectedShape
+		end
+		applyTheme()
+	end)
+end
+
+local themeOrder = { "Slate", "Glass", "NeonPurple", "Emerald" }
+for i, themeName in ipairs(themeOrder) do
+	local card, stroke = makeCard(ThemesPage, 60, i)
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromScale(1, 1)
+	btn.BackgroundTransparency = 1
+	btn.Text = ""
+	btn.ZIndex = 5
+	btn.Parent = card
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -110, 0, 22)
+	lbl.Position = UDim2.fromOffset(14, 9)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = themeName .. (themeName == "Glass" and " (Translucent)" or " Theme")
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 14
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = card
+
+	local desc = Instance.new("TextLabel")
+	desc.Size = UDim2.new(1, -110, 0, 16)
+	desc.Position = UDim2.fromOffset(14, 33)
+	desc.BackgroundTransparency = 1
+	desc.Text = "Click to apply " .. themeName
+	desc.Font = Enum.Font.Gotham
+	desc.TextSize = 11
+	desc.TextXAlignment = Enum.TextXAlignment.Left
+	desc.ZIndex = 6
+	desc.Parent = card
+
+	local badge = Instance.new("TextLabel")
+	badge.Size = UDim2.fromOffset(78, 26)
+	badge.Position = UDim2.new(1, -92, 0.5, -13)
+	badge.Font = Enum.Font.GothamBold
+	badge.TextSize = 11
+	badge.Text = "APPLY"
+	badge.ZIndex = 6
+	badge.Parent = card
+	Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 7)
+
+	table.insert(themedLabels, lbl)
+	table.insert(themedSubLabels, desc)
+	themeButtons[themeName] = { badge = badge, stroke = stroke }
+
+	btn.MouseButton1Click:Connect(function()
+		CURRENT_THEME_NAME = themeName
+		applyTheme()
+	end)
+end
+
+local listeningKeyField = nil
+
+local function makeKeybindRow(labelText, configKey, order)
+	local card, stroke = makeCard(SettingsPage, 52, order)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -150, 1, 0)
+	lbl.Position = UDim2.fromOffset(14, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.TextSize = 13
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = card
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(118, 32)
+	btn.Position = UDim2.new(1, -132, 0.5, -16)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 12
+	btn.Text = Config[configKey].Name
+	btn.ZIndex = 7
+	btn.Parent = card
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+
+	table.insert(themedLabels, lbl)
+	keybindButtons[configKey] = { btn = btn, stroke = stroke }
+
+	btn.MouseButton1Click:Connect(function()
+		listeningKeyField = configKey
+		btn.Text = "Press key..."
+	end)
+end
+
+makeKeybindRow("Toggle GUI", "ToggleGui", 1)
+makeKeybindRow("Toggle Auto-Coins", "ToggleCoins", 2)
+makeKeybindRow("Toggle Kill All", "ToggleKillAll", 3)
+makeKeybindRow("Kill All Once", "KillOnce", 4)
+makeKeybindRow("Toggle Pets Draw", "TogglePets", 5)
+
+makeNumberRow(SettingsPage, "Coin TP Delay (s)", "CoinDelay", 0.04, 0.04, 2.0, 6)
+makeNumberRow(SettingsPage, "Player TP Delay (s)", "PlayerDelay", 0.05, 0.05, 2.0, 7)
+makeNumberRow(SettingsPage, "TP Height Offset", "TeleportHeight", 1, 0, 12, 8)
+
+local function selectPage(name)
+	local previous = pages[currentPageName]
+	currentPageName = name
+	local target = pages[name]
+
+	if previous and previous ~= target then
+		local outTween = TweenService:Create(previous, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.fromOffset(-18, 0),
+		})
+		outTween:Play()
+		outTween.Completed:Once(function()
+			if currentPageName ~= previous.Name:gsub("Page$", "") then
+				previous.Visible = false
+			end
+		end)
+	end
+
+	target.Position = UDim2.fromOffset(18, 0)
+	target.Visible = true
+	TweenService:Create(target, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = UDim2.fromOffset(0, 0),
+	}):Play()
+
+	if name == "Pets" then
+		Subtitle.Text = "Selected shape: " .. SelectedShape
+	else
+		Subtitle.Text = name .. "  •  Press " .. Config.ToggleGui.Name .. " to toggle UI"
+	end
+	applyTheme()
+end
+
+local function createNavButton(name, order)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.LayoutOrder = order
+	btn.Size = UDim2.new(1, -18, 0, 36)
+	btn.BackgroundColor3 = Color3.fromRGB(36, 36, 56)
+	btn.BackgroundTransparency = 0.2
+	btn.Text = name
+	btn.Font = Enum.Font.GothamMedium
+	btn.TextSize = 13
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.AutoButtonColor = false
+	btn.ZIndex = 4
+	btn.Parent = NavHolder
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.Parent = btn
+
+	btn.MouseButton1Click:Connect(function()
+		selectPage(name)
+	end)
+
+	navButtons[name] = btn
+end
+
+createNavButton("Controls", 1)
+createNavButton("Pets", 2)
+createNavButton("Themes", 3)
+createNavButton("Settings", 4)
+
+pages["Controls"].Visible = true
+applyTheme()
+
+local ResizeHandle = Instance.new("TextButton")
+ResizeHandle.Name = "ResizeHandle"
+ResizeHandle.Size = UDim2.fromOffset(20, 20)
+ResizeHandle.Position = UDim2.new(1, -20, 1, -20)
+ResizeHandle.BackgroundTransparency = 1
+ResizeHandle.Text = "//"
+ResizeHandle.Font = Enum.Font.GothamBold
+ResizeHandle.TextSize = 12
+ResizeHandle.AutoButtonColor = false
+ResizeHandle.ZIndex = 12
+ResizeHandle.Parent = Main
+
+local dragging = false
+local resizing = false
+local dragOffset = Vector2.zero
+local resizeStartMouse = Vector2.zero
+local resizeStartSize = Vector2.zero
+local targetPos = Main.Position
+local targetSize = Main.Size
+
+local function getPointerPos()
+	return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+end
+
+local function startDrag(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		resizing = false
+		dragging = true
+		dragOffset = getPointerPos() - Main.AbsolutePosition
+	end
+end
+
+DragBar.InputBegan:Connect(startDrag)
+Sidebar.InputBegan:Connect(startDrag)
+
+ResizeHandle.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+		resizing = true
+		resizeStartMouse = getPointerPos()
+		resizeStartSize = Main.AbsoluteSize
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+		resizing = false
+	end
+end)
+
+local smoothRootPos = nil
+
+RunService.RenderStepped:Connect(function(dt)
+	if not ScreenGui.Parent then
+		return
+	end
+	ResizeHandle.TextColor3 = THEMES[CURRENT_THEME_NAME].AccentB
+
+	local pos = getPointerPos()
+	if dragging then
+		local newPos = pos - dragOffset
+		targetPos = UDim2.fromOffset(newPos.X, newPos.Y)
+	elseif resizing then
+		local delta = pos - resizeStartMouse
+		local w = math.clamp(resizeStartSize.X + delta.X, MIN_SIZE.X, MAX_SIZE.X)
+		local h = math.clamp(resizeStartSize.Y + delta.Y, MIN_SIZE.Y, MAX_SIZE.Y)
+		targetSize = UDim2.fromOffset(w, h)
+	end
+
+	local uiAlpha = math.clamp(dt * 18, 0, 1)
+	local curPos = Main.Position
+	Main.Position = UDim2.fromOffset(
+		curPos.X.Offset + (targetPos.X.Offset - curPos.X.Offset) * uiAlpha,
+		curPos.Y.Offset + (targetPos.Y.Offset - curPos.Y.Offset) * uiAlpha
+	)
+	local curSize = Main.Size
+	Main.Size = UDim2.fromOffset(
+		curSize.X.Offset + (targetSize.X.Offset - curSize.X.Offset) * uiAlpha,
+		curSize.Y.Offset + (targetSize.Y.Offset - curSize.Y.Offset) * uiAlpha
+	)
+
+	if PetsDrawing and #ShapePoints > 0 then
+		local character = Player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			if not ShapeOrigin then
+				ShapeOrigin = root.Position
+			end
+			ShapeProgress = ShapeProgress + dt * Config.PetSpeed
+			if ShapeProgress >= #ShapePoints then
+				if PetsLoop then
+					ShapeProgress = ShapeProgress % #ShapePoints
+				else
+					PetsDrawing = false
+					ShapeProgress = 0
+					smoothRootPos = nil
+					for _, fn in ipairs(toggleUpdaters) do fn(false) end
+					return
+				end
+			end
+
+			local offset = sampleShapeAt(ShapeProgress)
+			local worldPos = ShapeOrigin + Vector3.new(
+				offset.X * Config.PetScale,
+				offset.Y * Config.PetScale + Config.PetHeight,
+				offset.Z * Config.PetScale
+			)
+			if not smoothRootPos then
+				smoothRootPos = root.Position
+			end
+			local moveAlpha = math.clamp(dt * 24, 0, 1)
+			smoothRootPos = smoothRootPos:Lerp(worldPos, moveAlpha)
+			root.CFrame = CFrame.new(smoothRootPos)
+		end
+	else
+		smoothRootPos = nil
+	end
+end)
+
+Close.MouseButton1Click:Connect(function()
+	PetsDrawing = false
+	GuiVisible = false
+	TweenService:Create(MainScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+		Scale = 0.9,
+	}):Play()
+	task.delay(0.18, function()
+		if not GuiVisible then
+			Main.Visible = false
+		end
+	end)
+end)
+
+local function getTargetPart(instance)
+	if instance:IsA("BasePart") then
+		return instance
+	end
+	if instance:IsA("Model") then
+		return instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return nil
+end
+
+local function isCoinOrCredit(obj)
+	local n = string.lower(obj.Name)
+	return n == "credit" or n == "credits" or n == "coin" or n == "coins"
+end
+
+local function tryCollect(item, target)
+	if CollectRemote and CollectRemote:IsA("RemoteEvent") then
+		CollectRemote:FireServer(item)
+	end
+	local prompt = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt and fireproximityprompt then
+		fireproximityprompt(prompt)
+	end
+	if target and target:FindFirstChildOfClass("ClickDetector") and fireclickdetector then
+		fireclickdetector(target:FindFirstChildOfClass("ClickDetector"))
+	end
+end
+
+local function teleportRootTo(root, cframe)
+	if root and root.Parent then
+		local goal = (cframe + Vector3.new(0, Config.TeleportHeight, 0)).Position
+		smoothRootPos = root.Position:Lerp(goal, 0.75)
+		root.CFrame = CFrame.new(smoothRootPos)
+	end
+end
+
+local function engagePlayers(root, continuous)
+	local character = Player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+
+	for _, other in ipairs(Players:GetPlayers()) do
+		if continuous and (not KillAll or PetsDrawing) then
+			break
+		end
+		if other ~= Player and other.Character then
+			local otherRoot = other.Character:FindFirstChild("HumanoidRootPart")
+			local otherHum = other.Character:FindFirstChildOfClass("Humanoid")
+			if otherRoot and (not otherHum or otherHum.Health > 0) then
+				teleportRootTo(root, otherRoot.CFrame * CFrame.new(0, 0, 2))
+				if tool then
+					tool:Activate()
+				end
+				task.wait(Config.PlayerDelay)
+			end
+		end
+	end
+end
+
+local function runKillOnce()
+	local character = Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	engagePlayers(root, false)
+end
+
+KillOnceBtn.MouseButton1Click:Connect(runKillOnce)
+
+local function setGuiVisible(visible)
+	GuiVisible = visible
+	if visible then
+		Main.Visible = true
+		MainScale.Scale = 0.92
+		TweenService:Create(MainScale, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+	else
+		local t = TweenService:Create(MainScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Scale = 0.92,
+		})
+		t:Play()
+		t.Completed:Once(function()
+			if not GuiVisible then
+				Main.Visible = false
+			end
+		end)
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if listeningKeyField then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			Config[listeningKeyField] = input.KeyCode
+			local info = keybindButtons[listeningKeyField]
+			if info then
+				info.btn.Text = input.KeyCode.Name
+			end
+			listeningKeyField = nil
+		end
+		return
+	end
+
+	if gameProcessed or input.UserInputType ~= Enum.UserInputType.Keyboard then
+		return
+	end
+
+	if input.KeyCode == Config.ToggleGui then
+		setGuiVisible(not GuiVisible)
+	elseif input.KeyCode == Config.ToggleCoins then
+		AutoCoins = not AutoCoins
+		if AutoCoins then PetsDrawing = false end
+		for _, fn in ipairs(toggleUpdaters) do fn(false) end
+	elseif input.KeyCode == Config.ToggleKillAll then
+		KillAll = not KillAll
+		if KillAll then PetsDrawing = false end
+		for _, fn in ipairs(toggleUpdaters) do fn(false) end
+	elseif input.KeyCode == Config.KillOnce then
+		runKillOnce()
+	elseif input.KeyCode == Config.TogglePets then
+		PetsDrawing = not PetsDrawing
+		if PetsDrawing then
+			AutoCoins = false
+			KillAll = false
+			ShapeProgress = 0
+			smoothRootPos = nil
+			if not ShapeOrigin then setShapeOrigin() end
+		end
+		for _, fn in ipairs(toggleUpdaters) do fn(false) end
+	end
+end)
+
+task.spawn(function()
+	while ScreenGui.Parent do
+		local character = Player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+
+		if root and not PetsDrawing then
+			if AutoCoins then
+				local searchRoot = Folder or workspace
+				local now = os.clock()
+
+				for _, obj in ipairs(searchRoot:GetDescendants()) do
+					if not AutoCoins or PetsDrawing then break end
+					if isCoinOrCredit(obj) then
+						local last = Cooldowns[obj]
+						if not last or (now - last) >= 0.4 then
+							local target = getTargetPart(obj)
+							if target and target.Parent then
+								Cooldowns[obj] = now
+								teleportRootTo(root, target.CFrame)
+								tryCollect(obj, target)
+								task.wait(Config.CoinDelay)
+							end
+						end
+					end
+				end
+			end
+
+			if KillAll and not PetsDrawing then
+				engagePlayers(root, true)
+			end
+		end
+
+		task.wait(0.08)
+	end
+end)
+
+task.spawn(function()
+	local steps = {
+		{ text = "Loading assets...", width = 0.35, waitTime = 0.8 },
+		{ text = "Building shapes...", width = 0.72, waitTime = 0.9 },
+		{ text = "Ready.", width = 1.0, waitTime = 0.6 },
+	}
+	for _, step in ipairs(steps) do
+		LoaderStatus.Text = step.text
+		TweenService:Create(BarFill, TweenInfo.new(step.waitTime * 0.85, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = UDim2.new(step.width, 0, 1, 0),
+		}):Play()
+		task.wait(step.waitTime)
+	end
+
+	TweenService:Create(LoaderOverlay, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+		BackgroundTransparency = 1,
+	}):Play()
+	TweenService:Create(LoaderCard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+		BackgroundTransparency = 1,
+	}):Play()
+	TweenService:Create(LoaderTitle, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+	TweenService:Create(LoaderStatus, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+	TweenService:Create(BarTrack, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(BarFill, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+
+	task.wait(0.38)
+	LoaderOverlay:Destroy()
+	setGuiVisible(true)
+end)
