@@ -29,6 +29,12 @@ local ShapeProgress = 0
 local ShapePoints = {}
 local Cooldowns = setmetatable({}, { __mode = "k" })
 
+local FlingAll = false
+local FlingTargetItOnly = false
+local EspPlayers = false
+local EspHighlightIt = true
+local EspCoins = false
+
 local Config = {
 	ToggleGui = Enum.KeyCode.Z,
 	ToggleCoins = Enum.KeyCode.C,
@@ -36,11 +42,14 @@ local Config = {
 	KillOnce = Enum.KeyCode.V,
 	TogglePets = Enum.KeyCode.P,
 	CoinDelay = 0.12,
+	CoinCooldown = 0.40,
 	PlayerDelay = 0.22,
 	TeleportHeight = 3,
 	PetScale = 10,
 	PetSpeed = 40,
 	PetHeight = 0,
+	FlingPower = 95,
+	FlingDelay = 0.25,
 }
 
 local THEMES = {
@@ -113,6 +122,16 @@ local THEMES = {
 		CardTrans = 0.10,
 	},
 }
+
+local function getItPlayer()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local char = workspace:FindFirstChild(plr.Name)
+		if char and char:FindFirstChild("ItScript") then
+			return plr
+		end
+	end
+	return nil
+end
 
 local function samplePolyline(verts, stepsPerEdge, closed)
 	local pts = {}
@@ -364,6 +383,14 @@ if existingGui then
 	existingGui:Destroy()
 end
 
+local espFolder = workspace:FindFirstChild("Tim3craftESP")
+if espFolder then
+	espFolder:Destroy()
+end
+espFolder = Instance.new("Folder")
+espFolder.Name = "Tim3craftESP"
+espFolder.Parent = workspace
+
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "Tim3craftHideAndSeekUI"
 ScreenGui.ResetOnSpawn = false
@@ -448,10 +475,14 @@ BrandLabel.TextXAlignment = Enum.TextXAlignment.Left
 BrandLabel.ZIndex = 5
 BrandLabel.Parent = Sidebar
 
-local NavHolder = Instance.new("Frame")
-NavHolder.Size = UDim2.new(1, 0, 1, -106)
+local NavHolder = Instance.new("ScrollingFrame")
+NavHolder.Size = UDim2.new(1, 0, 1, -126)
 NavHolder.Position = UDim2.fromOffset(0, 58)
 NavHolder.BackgroundTransparency = 1
+NavHolder.BorderSizePixel = 0
+NavHolder.ScrollBarThickness = 2
+NavHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
+NavHolder.AutomaticCanvasSize = Enum.AutomaticSize.Y
 NavHolder.ZIndex = 5
 NavHolder.Parent = Sidebar
 
@@ -462,12 +493,13 @@ NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
 NavLayout.Parent = NavHolder
 
 local StatusChip = Instance.new("TextLabel")
-StatusChip.Size = UDim2.new(1, -18, 0, 30)
-StatusChip.Position = UDim2.new(0, 9, 1, -40)
+StatusChip.Size = UDim2.new(1, -18, 0, 44)
+StatusChip.Position = UDim2.new(0, 9, 1, -54)
 StatusChip.BackgroundColor3 = Color3.fromRGB(28, 30, 48)
-StatusChip.Text = "IDLE"
+StatusChip.Text = "IDLE\nIT: --"
 StatusChip.Font = Enum.Font.GothamBold
 StatusChip.TextSize = 10
+StatusChip.TextWrapped = true
 StatusChip.ZIndex = 5
 StatusChip.Parent = Sidebar
 Instance.new("UICorner", StatusChip).CornerRadius = UDim.new(0, 8)
@@ -568,6 +600,8 @@ local function createPage(name)
 end
 
 local ControlsPage = createPage("Controls")
+local FlingPage = createPage("Fling")
+local EspPage = createPage("ESP")
 local PetsPage = createPage("Pets")
 local ThemesPage = createPage("Themes")
 local SettingsPage = createPage("Settings")
@@ -580,13 +614,20 @@ local function updateStatusChip()
 	else
 		if AutoCoins then table.insert(active, "COINS") end
 		if KillAll then table.insert(active, "KILL ALL") end
+		if FlingAll then table.insert(active, "FLING") end
+	end
+	if EspPlayers or EspCoins then
+		table.insert(active, "ESP")
 	end
 
+	local itPlr = getItPlayer()
+	local itText = itPlr and ("IT: " .. itPlr.Name) or "IT: --"
+
 	if #active == 0 then
-		StatusChip.Text = "IDLE"
-		StatusChip.TextColor3 = theme.SubText
+		StatusChip.Text = "IDLE\n" .. itText
+		StatusChip.TextColor3 = itPlr and theme.AccentB or theme.SubText
 	else
-		StatusChip.Text = table.concat(active, " · ")
+		StatusChip.Text = table.concat(active, " · ") .. "\n" .. itText
 		StatusChip.TextColor3 = theme.AccentB
 	end
 end
@@ -776,6 +817,202 @@ Instance.new("UICorner", KillOnceBtn).CornerRadius = UDim.new(0, 10)
 local KillOnceGrad = Instance.new("UIGradient")
 KillOnceGrad.Parent = KillOnceBtn
 
+local function getTargetPart(instance)
+	if instance:IsA("BasePart") then
+		return instance
+	end
+	if instance:IsA("Model") then
+		return instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return nil
+end
+
+local function isCoinOrCredit(obj)
+	local n = string.lower(obj.Name)
+	return string.find(n, "coin", 1, true) ~= nil or string.find(n, "credit", 1, true) ~= nil
+end
+
+local function flingPlayer(targetPlr)
+	local myChar = Player.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+	local tChar = targetPlr and targetPlr.Character
+	local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+	if not myRoot or not tRoot then
+		return
+	end
+
+	local prevPos = myRoot.CFrame
+	local bv = Instance.new("BodyVelocity")
+	bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+	bv.Velocity = (tRoot.CFrame.LookVector + Vector3.new(0, 1.35, 0)).Unit * Config.FlingPower
+	bv.Parent = myRoot
+
+	for _ = 1, 5 do
+		if not myRoot.Parent or not tRoot.Parent then break end
+		myRoot.CFrame = tRoot.CFrame * CFrame.Angles(math.rad(math.random(-45, 45)), 0, math.rad(math.random(-45, 45)))
+		myRoot.AssemblyAngularVelocity = Vector3.new(0, 5000, 0)
+		task.wait(0.03)
+	end
+
+	bv:Destroy()
+	if myHum then
+		myHum.Sit = false
+	end
+	if myRoot.Parent then
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.AssemblyAngularVelocity = Vector3.zero
+		myRoot.CFrame = prevPos
+	end
+end
+
+local function runFlingOnce()
+	local itPlr = getItPlayer()
+	if FlingTargetItOnly then
+		if itPlr and itPlr ~= Player then
+			flingPlayer(itPlr)
+		end
+		return
+	end
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= Player then
+			flingPlayer(other)
+			task.wait(Config.FlingDelay)
+		end
+	end
+end
+
+makeToggle(FlingPage, "Fling Loop", "Continuously fling targets using high angular impulse", 1, function()
+	return FlingAll
+end, function(v)
+	FlingAll = v
+	if v then PetsDrawing = false end
+end)
+
+makeToggle(FlingPage, "Target IT Only", "Only fling the player holding ItScript", 2, function()
+	return FlingTargetItOnly
+end, function(v)
+	FlingTargetItOnly = v
+end)
+
+makeNumberRow(FlingPage, "Fling Power", "FlingPower", 15, 25, 300, 3)
+makeNumberRow(FlingPage, "Fling Delay (s)", "FlingDelay", 0.05, 0.05, 2.0, 4)
+
+local FlingOnceBtn = Instance.new("TextButton")
+FlingOnceBtn.LayoutOrder = 5
+FlingOnceBtn.Size = UDim2.new(1, 0, 0, 42)
+FlingOnceBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+FlingOnceBtn.Text = "Fling Once"
+FlingOnceBtn.TextColor3 = Color3.fromRGB(14, 16, 26)
+FlingOnceBtn.Font = Enum.Font.GothamBold
+FlingOnceBtn.TextSize = 13
+FlingOnceBtn.AutoButtonColor = false
+FlingOnceBtn.ZIndex = 6
+FlingOnceBtn.Parent = FlingPage
+Instance.new("UICorner", FlingOnceBtn).CornerRadius = UDim.new(0, 10)
+
+local FlingOnceGrad = Instance.new("UIGradient")
+FlingOnceGrad.Parent = FlingOnceBtn
+FlingOnceBtn.MouseButton1Click:Connect(runFlingOnce)
+
+local function clearEsp()
+	for _, child in ipairs(espFolder:GetChildren()) do
+		child:Destroy()
+	end
+end
+
+local function refreshEsp()
+	clearEsp()
+	if not EspPlayers and not EspCoins then
+		return
+	end
+
+	local itPlr = getItPlayer()
+
+	if EspPlayers then
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= Player and plr.Character then
+				local isIt = (itPlr == plr)
+				local hl = Instance.new("Highlight")
+				hl.Name = "PlrHL_" .. plr.Name
+				hl.Adornee = plr.Character
+				hl.FillColor = (isIt and EspHighlightIt) and Color3.fromRGB(255, 65, 65) or Color3.fromRGB(80, 190, 255)
+				hl.OutlineColor = (isIt and EspHighlightIt) and Color3.fromRGB(255, 160, 160) or Color3.fromRGB(220, 240, 255)
+				hl.FillTransparency = 0.55
+				hl.OutlineTransparency = 0.1
+				hl.Parent = espFolder
+
+				local head = plr.Character:FindFirstChild("Head")
+				if head then
+					local bb = Instance.new("BillboardGui")
+					bb.Name = "PlrTag_" .. plr.Name
+					bb.Adornee = head
+					bb.Size = UDim2.fromOffset(140, 26)
+					bb.StudsOffset = Vector3.new(0, 2.5, 0)
+					bb.AlwaysOnTop = true
+					bb.Parent = espFolder
+
+					local tag = Instance.new("TextLabel")
+					tag.Size = UDim2.fromScale(1, 1)
+					tag.BackgroundTransparency = 1
+					tag.Text = isIt and ("[IT] " .. plr.Name) or plr.Name
+					tag.TextColor3 = isIt and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(240, 245, 255)
+					tag.TextStrokeTransparency = 0.25
+					tag.Font = Enum.Font.GothamBold
+					tag.TextSize = 12
+					tag.Parent = bb
+				end
+			end
+		end
+	end
+
+	if EspCoins then
+		local roots = { Folder or workspace }
+		if Folder then
+			table.insert(roots, workspace)
+		end
+		for _, root in ipairs(roots) do
+			for _, obj in ipairs(root:GetDescendants()) do
+				if isCoinOrCredit(obj) then
+					local target = getTargetPart(obj)
+					if target then
+						local box = Instance.new("BoxHandleAdornment")
+						box.Name = "CoinBox"
+						box.Adornee = target
+						box.Size = target.Size + Vector3.new(0.4, 0.4, 0.4)
+						box.Color3 = Color3.fromRGB(255, 215, 70)
+						box.Transparency = 0.45
+						box.AlwaysOnTop = true
+						box.ZIndex = 2
+						box.Parent = espFolder
+					end
+				end
+			end
+		end
+	end
+end
+
+makeToggle(EspPage, "Player ESP", "Highlights & nametags for all players", 1, function()
+	return EspPlayers
+end, function(v)
+	EspPlayers = v
+	refreshEsp()
+end)
+
+makeToggle(EspPage, "Highlight IT Red", "Marks the ItScript holder in red on ESP", 2, function()
+	return EspHighlightIt
+end, function(v)
+	EspHighlightIt = v
+	refreshEsp()
+end)
+
+makeToggle(EspPage, "Coin / Credit ESP", "Show boxes over coins and credits", 3, function()
+	return EspCoins
+end, function(v)
+	EspCoins = v
+	refreshEsp()
+end)
+
 local PreviewCard, PreviewStroke = makeCard(PetsPage, 142, 1)
 local PreviewCanvas = Instance.new("Frame")
 PreviewCanvas.Size = UDim2.new(1, -24, 1, -34)
@@ -866,6 +1103,7 @@ end, function(v)
 	if v then
 		AutoCoins = false
 		KillAll = false
+		FlingAll = false
 		ShapeProgress = 0
 		if not ShapeOrigin then
 			setShapeOrigin()
@@ -939,6 +1177,7 @@ local function applyTheme()
 	MainStroke.Color = t.Border
 	StrokeGrad.Color = ColorSequence.new(t.AccentA, t.AccentB)
 	KillOnceGrad.Color = ColorSequence.new(t.AccentA, t.AccentB)
+	FlingOnceGrad.Color = ColorSequence.new(t.AccentA, t.AccentB)
 
 	StatusChip.BackgroundColor3 = t.SurfaceA
 	AnchorBtn.BackgroundColor3 = t.SurfaceA
@@ -1117,8 +1356,9 @@ makeKeybindRow("Kill All Once", "KillOnce", 4)
 makeKeybindRow("Toggle Pets Draw", "TogglePets", 5)
 
 makeNumberRow(SettingsPage, "Coin TP Delay (s)", "CoinDelay", 0.04, 0.04, 2.0, 6)
-makeNumberRow(SettingsPage, "Player TP Delay (s)", "PlayerDelay", 0.05, 0.05, 2.0, 7)
-makeNumberRow(SettingsPage, "TP Height Offset", "TeleportHeight", 1, 0, 12, 8)
+makeNumberRow(SettingsPage, "Coin Cooldown (s)", "CoinCooldown", 0.10, 0.05, 5.0, 7)
+makeNumberRow(SettingsPage, "Player TP Delay (s)", "PlayerDelay", 0.05, 0.05, 2.0, 8)
+makeNumberRow(SettingsPage, "TP Height Offset", "TeleportHeight", 1, 0, 12, 9)
 
 local function selectPage(name)
 	currentPageName = name
@@ -1162,9 +1402,11 @@ local function createNavButton(name, order)
 end
 
 createNavButton("Controls", 1)
-createNavButton("Pets", 2)
-createNavButton("Themes", 3)
-createNavButton("Settings", 4)
+createNavButton("Fling", 2)
+createNavButton("ESP", 3)
+createNavButton("Pets", 4)
+createNavButton("Themes", 5)
+createNavButton("Settings", 6)
 
 pages["Controls"].Visible = true
 applyTheme()
@@ -1307,6 +1549,10 @@ local function handleClose()
 	PetsDrawing = false
 	AutoCoins = false
 	KillAll = false
+	FlingAll = false
+	EspPlayers = false
+	EspCoins = false
+	clearEsp()
 	for _, fn in ipairs(toggleUpdaters) do fn(false) end
 	setGuiVisible(false)
 end
@@ -1364,31 +1610,29 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
-local function getTargetPart(instance)
-	if instance:IsA("BasePart") then
-		return instance
-	end
-	if instance:IsA("Model") then
-		return instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
-	end
-	return nil
-end
-
-local function isCoinOrCredit(obj)
-	local n = string.lower(obj.Name)
-	return n == "credit" or n == "credits" or n == "coin" or n == "coins"
-end
-
-local function tryCollect(item, target)
+local function tryCollect(root, item, target)
 	if CollectRemote and CollectRemote:IsA("RemoteEvent") then
-		CollectRemote:FireServer(item)
+		pcall(function()
+			CollectRemote:FireServer(item)
+			if target then
+				CollectRemote:FireServer(target)
+			end
+		end)
 	end
 	local prompt = item:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if prompt and fireproximityprompt then
-		fireproximityprompt(prompt)
+		pcall(fireproximityprompt, prompt)
 	end
-	if target and target:FindFirstChildOfClass("ClickDetector") and fireclickdetector then
-		fireclickdetector(target:FindFirstChildOfClass("ClickDetector"))
+	if target then
+		local cd = target:FindFirstChildOfClass("ClickDetector") or item:FindFirstChildOfClass("ClickDetector")
+		if cd and fireclickdetector then
+			pcall(fireclickdetector, cd)
+		end
+		local touch = target:FindFirstChildWhichIsA("TouchTransmitter", true) or item:FindFirstChildWhichIsA("TouchTransmitter", true)
+		if touch and firetouchinterest and root then
+			pcall(firetouchinterest, root, target, 0)
+			pcall(firetouchinterest, root, target, 1)
+		end
 	end
 end
 
@@ -1467,6 +1711,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if PetsDrawing then
 			AutoCoins = false
 			KillAll = false
+			FlingAll = false
 			ShapeProgress = 0
 			smoothRootPos = nil
 			if not ShapeOrigin then setShapeOrigin() end
@@ -1477,25 +1722,41 @@ end)
 
 task.spawn(function()
 	while ScreenGui.Parent do
+		updateStatusChip()
+		if EspPlayers or EspCoins then
+			refreshEsp()
+		end
+		task.wait(1.0)
+	end
+end)
+
+task.spawn(function()
+	while ScreenGui.Parent do
 		local character = Player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
 		if root and not PetsDrawing then
 			if AutoCoins then
-				local searchRoot = Folder or workspace
+				local roots = { Folder or workspace }
+				if Folder then
+					table.insert(roots, workspace)
+				end
 				local now = os.clock()
 
-				for _, obj in ipairs(searchRoot:GetDescendants()) do
+				for _, searchRoot in ipairs(roots) do
 					if not AutoCoins or PetsDrawing then break end
-					if isCoinOrCredit(obj) then
-						local last = Cooldowns[obj]
-						if not last or (now - last) >= 0.4 then
-							local target = getTargetPart(obj)
-							if target and target.Parent then
-								Cooldowns[obj] = now
-								teleportRootTo(root, target.CFrame)
-								tryCollect(obj, target)
-								task.wait(Config.CoinDelay)
+					for _, obj in ipairs(searchRoot:GetDescendants()) do
+						if not AutoCoins or PetsDrawing then break end
+						if obj ~= espFolder and not obj:IsDescendantOf(espFolder) and isCoinOrCredit(obj) then
+							local last = Cooldowns[obj]
+							if not last or (now - last) >= Config.CoinCooldown then
+								local target = getTargetPart(obj)
+								if target and target.Parent then
+									Cooldowns[obj] = now
+									teleportRootTo(root, target.CFrame)
+									tryCollect(root, obj, target)
+									task.wait(Config.CoinDelay)
+								end
 							end
 						end
 					end
@@ -1504,6 +1765,10 @@ task.spawn(function()
 
 			if KillAll and not PetsDrawing then
 				engagePlayers(root, true)
+			end
+
+			if FlingAll and not PetsDrawing then
+				runFlingOnce()
 			end
 		end
 
